@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Plus, Search, KeyRound, Pencil, Copy, Eye } from 'lucide-react';
+import { Plus, Search, KeyRound, Pencil, Copy, Eye, Trash2 } from 'lucide-react';
 import { api, fmtDate, fmtMin, fmtTime } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Avatar, Badge, Field, Modal, SkeletonRows, Empty, useToast } from '@/components/ui';
@@ -26,6 +26,10 @@ export default function Employees() {
     if (!confirm(`Reset password for ${e.name}? Their current sessions will be signed out.`)) return;
     try { const r = await api(`/employees/${e.id}/reset-password`, { method: 'POST' }); setCreds({ name: e.name, ...r }); } catch (x: any) { toast(x.message, true); }
   }
+  async function del(e: any) {
+    if (!confirm(`Delete ${e.name} (${e.employeeCode}) permanently?\n\nAll their attendance records, selfies and leave history will be deleted too. This cannot be undone.\n\nTip: to keep their history, edit them and set Status to Inactive instead.`)) return;
+    try { await api(`/employees/${e.id}`, { method: 'DELETE' }); toast(`${e.name} deleted`); reload(); } catch (x: any) { toast(x.message, true); }
+  }
   async function addDep() { if (!newDep) return; const d = await api('/departments', { method: 'POST', json: { name: newDep } }); deps.reload(); setEdit({ ...edit, departmentId: d.id }); setNewDep(''); }
 
   return (<>
@@ -43,7 +47,7 @@ export default function Employees() {
         <tr key={e.id}><td><div className="row"><Avatar name={e.name} src={e.photoUrl} /><div><div style={{ fontWeight: 500 }}>{e.name}</div><div className="small muted">{e.email || e.phone || ''}</div></div></div></td>
           <td>{e.employeeCode}</td><td>{e.department?.name || '–'}</td><td>{e.designation || '–'}</td><td>{e.office?.name || '–'}</td><td>{e.shift?.name || '–'}</td>
           <td><Badge v={e.active ? 'PRESENT' : 'ABSENT'} label={e.active ? 'Active' : 'Inactive'} /></td>
-          <td><div className="row" style={{ gap: 2 }}><button className="icon-btn" title="View" onClick={() => setView(e)}><Eye size={15} /></button><button className="icon-btn" title="Edit" onClick={() => setEdit(e)}><Pencil size={15} /></button><button className="icon-btn" title="Reset password" onClick={() => reset(e)}><KeyRound size={15} /></button></div></td></tr>
+          <td><div className="row" style={{ gap: 2 }}><button className="icon-btn" title="View" onClick={() => setView(e)}><Eye size={15} /></button><button className="icon-btn" title="Edit" onClick={() => setEdit(e)}><Pencil size={15} /></button><button className="icon-btn" title="Reset password" onClick={() => reset(e)}><KeyRound size={15} /></button><button className="icon-btn" title="Delete" style={{ color: 'var(--danger)' }} onClick={() => del(e)}><Trash2 size={15} /></button></div></td></tr>
       )) : <tr><td colSpan={8}><Empty text="No employees yet. Add your first employee." /></td></tr>}</tbody>
     </table></div>
 

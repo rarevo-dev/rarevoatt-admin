@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Plus, Pencil, Crosshair } from 'lucide-react';
+import { Plus, Pencil, Crosshair, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Badge, Empty, Field, Modal, SkeletonRows, useToast } from '@/components/ui';
@@ -24,7 +24,10 @@ export default function Offices() {
   return (<>
     <div className="page-head"><div><h1>Office Location Settings</h1><div className="muted small">GPS coordinates and radius are used to verify attendance.</div></div><button className="btn primary" onClick={() => open()}><Plus size={15} />Add office</button></div>
     <div className="table-wrap"><table><thead><tr><th>Office</th><th>Address</th><th>Latitude</th><th>Longitude</th><th>Radius</th><th>Shifts</th><th>Employees</th><th>Status</th><th></th></tr></thead>
-      <tbody>{loading && !data ? <SkeletonRows cols={9} /> : data?.length ? data.map(x => <tr key={x.id}><td style={{ fontWeight: 500 }}>{x.name}</td><td style={{ whiteSpace: 'normal', maxWidth: 240 }}>{x.address || '–'}</td><td>{x.geofence?.latitude ?? '–'}</td><td>{x.geofence?.longitude ?? '–'}</td><td>{x.geofence?.radiusM ?? '–'} m</td><td>{x.shifts.map((s: any) => s.name).join(', ') || '–'}</td><td>{x._count.employees}</td><td><Badge v={x.active ? 'PRESENT' : 'ABSENT'} label={x.active ? 'Active' : 'Inactive'} /></td><td><button className="icon-btn" onClick={() => open(x)}><Pencil size={15} /></button></td></tr>) : <tr><td colSpan={9}><Empty text="No offices yet. Add your first office location." /></td></tr>}</tbody></table></div>
+      <tbody>{loading && !data ? <SkeletonRows cols={9} /> : data?.length ? data.map(x => <tr key={x.id}><td style={{ fontWeight: 500 }}>{x.name}</td><td style={{ whiteSpace: 'normal', maxWidth: 240 }}>{x.address || '–'}</td><td>{x.geofence?.latitude ?? '–'}</td><td>{x.geofence?.longitude ?? '–'}</td><td>{x.geofence?.radiusM ?? '–'} m</td><td>{x.shifts.map((s: any) => s.name).join(', ') || '–'}</td><td>{x._count.employees}</td><td><Badge v={x.active ? 'PRESENT' : 'ABSENT'} label={x.active ? 'Active' : 'Inactive'} /></td><td><div className="row" style={{ gap: 2 }}><button className="icon-btn" title="Edit" onClick={() => open(x)}><Pencil size={15} /></button><button className="icon-btn" title="Delete" style={{ color: 'var(--danger)' }} onClick={async () => {
+          if (!confirm(`Delete office "${x.name}"?\n\n${x._count.employees} employee(s) will have no office until you assign another. Past attendance is kept. This cannot be undone.`)) return;
+          try { await api(`/offices/${x.id}`, { method: 'DELETE' }); toast('Office deleted'); reload(); emps.reload(); } catch (e: any) { toast(e.message, true); }
+        }}><Trash2 size={15} /></button></div></td></tr>) : <tr><td colSpan={9}><Empty text="No offices yet. Add your first office location." /></td></tr>}</tbody></table></div>
     {o && <Modal wide title={o.id ? 'Edit office' : 'Add office'} onClose={() => setO(null)} footer={<><button className="btn" onClick={() => setO(null)}>Cancel</button><button className="btn primary" disabled={!o.name || o.latitude === undefined || o.longitude === undefined} onClick={save}>Save</button></>}>
       <div className="form">
         <Field label="Office name"><input className="input" value={o.name || ''} onChange={e => setO({ ...o, name: e.target.value })} /></Field>

@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Plus, Pencil } from 'lucide-react';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Empty, Field, Modal, SkeletonRows, useToast } from '@/components/ui';
@@ -21,7 +21,10 @@ export default function Shifts() {
   return (<>
     <div className="page-head"><h1>Shifts & Working Hours</h1><button className="btn primary" onClick={() => setS({ ...DEF })}><Plus size={15} />Add shift</button></div>
     <div className="table-wrap"><table><thead><tr><th>Shift</th><th>Office</th><th>Office hours</th><th>Shift</th><th>Grace</th><th>Break</th><th>Min. work</th><th>Weekly off</th><th>Verification</th><th>Employees</th><th></th></tr></thead>
-      <tbody>{loading && !data ? <SkeletonRows cols={10} /> : data?.length ? data.map(x => <tr key={x.id}><td style={{ fontWeight: 500 }}>{x.name}</td><td>{x.office?.name || 'All'}</td><td>{x.officeOpen}–{x.officeClose}</td><td>{x.startTime}–{x.endTime}</td><td>{x.graceMinutes}m</td><td>{x.breakMinutes}m</td><td>{Math.round(x.minWorkMinutes / 60 * 10) / 10}h</td><td>{x.weeklyOffDays.map((d: number) => DAYS[d]).join(', ') || '–'}</td><td>{({ EITHER: 'Finger/Face or Selfie', BIOMETRIC: 'Finger/Face', SELFIE: 'Selfie' } as any)[x.verifyMethod] || '–'}</td><td>{x._count.employees}</td><td><button className="icon-btn" onClick={() => setS(x)}><Pencil size={15} /></button></td></tr>) : <tr><td colSpan={11}><Empty text="No shifts yet" /></td></tr>}</tbody></table></div>
+      <tbody>{loading && !data ? <SkeletonRows cols={10} /> : data?.length ? data.map(x => <tr key={x.id}><td style={{ fontWeight: 500 }}>{x.name}</td><td>{x.office?.name || 'All'}</td><td>{x.officeOpen}–{x.officeClose}</td><td>{x.startTime}–{x.endTime}</td><td>{x.graceMinutes}m</td><td>{x.breakMinutes}m</td><td>{Math.round(x.minWorkMinutes / 60 * 10) / 10}h</td><td>{x.weeklyOffDays.map((d: number) => DAYS[d]).join(', ') || '–'}</td><td>{({ EITHER: 'Finger/Face or Selfie', BIOMETRIC: 'Finger/Face', SELFIE: 'Selfie' } as any)[x.verifyMethod] || '–'}</td><td>{x._count.employees}</td><td><div className="row" style={{ gap: 2 }}><button className="icon-btn" title="Edit" onClick={() => setS(x)}><Pencil size={15} /></button><button className="icon-btn" title="Delete" style={{ color: 'var(--danger)' }} onClick={async () => {
+          if (!confirm(`Delete shift "${x.name}"?\n\n${x._count.employees} employee(s) will have no shift until you assign another. This cannot be undone.`)) return;
+          try { await api(`/shifts/${x.id}`, { method: 'DELETE' }); toast('Shift deleted'); reload(); } catch (e: any) { toast(e.message, true); }
+        }}><Trash2 size={15} /></button></div></td></tr>) : <tr><td colSpan={11}><Empty text="No shifts yet" /></td></tr>}</tbody></table></div>
     {s && <Modal wide title={s.id ? 'Edit shift' : 'Add shift'} onClose={() => setS(null)} footer={<><button className="btn" onClick={() => setS(null)}>Cancel</button><button className="btn primary" disabled={!s.name} onClick={save}>Save</button></>}>
       <div className="form" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(170px,1fr))' }}>
         <Field label="Shift name"><input className="input" value={s.name} onChange={e => setS({ ...s, name: e.target.value })} /></Field>
