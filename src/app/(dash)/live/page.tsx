@@ -1,22 +1,134 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { api, fmtMin, fmtTime, liveMin } from '@/lib/api';
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, LayoutGrid, CalendarRange, Search, Clock, MapPin } from 'lucide-react';
+import { api, fmtMin, fmtTime, liveMin, photoUrl } from '@/lib/api';
+import { useApi } from '@/lib/hooks';
 import { useLive } from '@/lib/live';
-import { Avatar, Badge, Empty, SkeletonRows } from '@/components/ui';
+import { Avatar, Badge, Empty, Modal } from '@/components/ui';
 
-export default function Live() {
-  const [rows, setRows] = useState<any[] | null>(null); const [filter, setFilter] = useState('all');
-  const [, force] = useState(0);
+const COL: Record<string, string> = { PRESENT: '#16845B', WORKING: '#16845B', LATE: '#E6A23C', HALF_DAY: '#E6A23C', ABSENT: '#DC5555', LEAVE: '#3B5FA8', HOLIDAY: '#6A4BAA', OUT: '#77817A', NOT_IN: '#E5EAE6' };
+const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+
+/** Today status of one employee: WORKING / OUT (checked out) / NOT_IN / record status */
+function stateOf(e: any): string {
+  const r = e.record;
+  if (!r) return 'NOT_IN';
+  if (r.checkIn && !r.checkOut) return r.events?.at(-1)?.type === 'BREAK_START' ? 'BREAK' : 'WORKING';
+  if (r.checkOut) return 'OUT';
+  return r.status;
+}
+const LABEL: Record<string, string> = { WORKING: 'Working', BREAK: 'On break', OUT: 'Checked out', NOT_IN: 'Not checked in', LEAVE: 'On leave', HOLIDAY: 'Holiday', ABSENT: 'Absent' };
+
+export default function Tracking() {
+  const [view, setView] = useState<'today' | 'week'>('today');
+  return (<>
+    <div className="page-head">
+      <div><h1>Live Attendance</h1><div className="muted small row" style={{ gap: 6 }}><span className="pulse" />Updates automatically</div></div>
+      <div className="tabs"><button className={view === 'today' ? 'on' : ''} onClick={() => setView('today')}><span className="row" style={{ gap: 5 }}><LayoutGrid size={14} />Today</span></button><button className={view === 'week' ? 'on' : ''} onClick={() => setView('week')}><span className="row" style={{ gap: 5 }}><CalendarRange size={14} />Week</span></button></div>
+    </div>
+    {view === 'today' ? <Today /> : <Week />}
+  </>);
+}
+
+function Today() {
+  const [rows, setRows] = useState<any[] | null>(null);
+  const [q, setQ] = useState(''); const [dep, setDep] = useState(''); const [f, setF] = useState('all');
+  const [sel, setSel] = useState<any>(null); const [, tick] = useState(0);
   const { subscribe } = useLive();
   const load = () => api('/attendance/live').then(setRows);
-  useEffect(() => { load(); const off = subscribe(ev => ev === 'attendance' && load()); const t = setInterval(() => force(x => x + 1), 30000); return () => { off(); clearInterval(t); }; }, []);
-  const status = (r: any) => (!r ? 'ABSENT' : r.checkIn && !r.checkOut ? 'WORKING' : r.status);
-  const shown = rows?.filter(e => filter === 'all' || (filter === 'in' ? e.record?.checkIn && !e.record?.checkOut : filter === 'out' ? e.record?.checkOut : !e.record?.checkIn));
-  const n = (f: (e: any) => any) => rows?.filter(f).length ?? 0;
+  useEffect(() => { load(); const off = subscribe(ev => ev === 'attendance' && load()); const t = setInterval(() => tick(x => x + 1), 30000); return () => { off(); clearInterval(t); }; }, []);
+  const deps = useMemo(() => [...new Map((rows || []).filter(e => e.department).map(e => [e.department.id, e.department.name])).entries()], [rows]);
+  const count = (s: string[]) => rows?.filter(e => s.includes(stateOf(e))).length ?? 0;
+  const late = rows?.filter(e => e.record?.lateMinutes > 0).length ?? 0;
+  const groups: [string, string, string[] | null][] = [['all', 'All employees', null], ['in', 'Working now', ['WORKING', 'BREAK']], ['late', 'Late today', null], ['out', 'Checked out', ['OUT']], ['none', 'Not checked in', ['NOT_IN', 'ABSENT']]];
+  const shown = (rows || []).filter(e => {
+    if (q && !`${e.name} ${e.employeeCode}`.toLowerCase().includes(q.toLowerCase())) return false;
+    if (dep && e.department?.id !== dep) return false;
+    if (f === 'late') return e.record?.lateMinutes > 0;
+    const g = groups.find(x => x[0] === f)?.[2]; return !g || g.includes(stateOf(e));
+  });
   return (<>
-    <div className="page-head"><div><h1>Live Attendance</h1><div className="muted small"><span style={{ display: 'inline-block', width: 7, height: 7, borderRadius: 4, background: 'var(--primary)', marginRight: 6 }} />Updates automatically</div></div>
-      <div className="tabs">{[['all', `All (${rows?.length ?? 0})`], ['in', `Working (${n(e => e.record?.checkIn && !e.record?.checkOut)})`], ['out', `Checked out (${n(e => e.record?.checkOut)})`], ['none', `Not in (${n(e => !e.record?.checkIn)})`]].map(([k, l]) => <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>)}</div></div>
-    <div className="table-wrap"><table><thead><tr><th>Employee</th><th>ID</th><th>Office</th><th>Check-in</th><th>Check-out</th><th>Working</th><th>Status</th></tr></thead>
-      <tbody>{!rows ? <SkeletonRows cols={7} /> : shown!.length ? shown!.map(e => <tr key={e.id}><td><div className="row"><Avatar name={e.name} src={e.photoUrl} /><span style={{ fontWeight: 500 }}>{e.name}</span></div></td><td>{e.employeeCode}</td><td>{e.office || '–'}</td><td>{fmtTime(e.record?.checkIn)}</td><td>{fmtTime(e.record?.checkOut)}</td><td>{fmtMin(liveMin(e.record))}</td><td><Badge v={status(e.record)} label={!e.record?.checkIn && !e.record ? 'Not checked in' : undefined} /></td></tr>) : <tr><td colSpan={7}><Empty text="No employees here" /></td></tr>}</tbody></table></div>
+    <div className="track-sum">{groups.map(([k, l, s]) => <button key={k} className={f === k ? 'on' : ''} onClick={() => setF(k)}><div className="muted small">{l}</div><div className="n">{k === 'all' ? rows?.length ?? '–' : k === 'late' ? late : count(s!)}</div></button>)}</div>
+    <div className="filters">
+      <div style={{ position: 'relative', minWidth: 240 }}><Search size={15} style={{ position: 'absolute', left: 10, top: 10, color: 'var(--muted)' }} /><input className="input" style={{ paddingLeft: 32 }} placeholder="Search name or ID" value={q} onChange={e => setQ(e.target.value)} /></div>
+      <select className="input" value={dep} onChange={e => setDep(e.target.value)}><option value="">All departments</option>{deps.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>
+    </div>
+    {!rows ? <div className="emp-grid">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="emp-card"><div className="sk" style={{ width: '60%' }} /><div className="sk" /><div className="sk" style={{ width: '40%' }} /></div>)}</div>
+      : shown.length === 0 ? <div className="card"><Empty text="No employees match" /></div>
+      : <div className="emp-grid">{shown.map(e => <EmpCard key={e.id} e={e} onClick={() => setSel(e)} />)}</div>}
+    {sel && <Detail e={rows!.find(x => x.id === sel.id) || sel} onClose={() => setSel(null)} />}
+  </>);
+}
+
+function EmpCard({ e, onClick }: { e: any; onClick: () => void }) {
+  const st = stateOf(e), r = e.record, worked = liveMin(r), target = e.shift?.minWorkMinutes || 480;
+  const color = st === 'BREAK' ? '#E6A23C' : COL[st] || COL[r?.status] || COL.NOT_IN;
+  const pct = Math.min(100, Math.round((worked / target) * 100));
+  return (
+    <div className="emp-card" style={{ borderTopColor: color }} onClick={onClick}>
+      <div className="row"><Avatar name={e.name} src={e.photoUrl} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div><div className="small muted">{e.employeeCode}{e.department ? ` · ${e.department.name}` : ''}</div></div>
+        <span className="badge" style={{ background: color + '1A', color: st === 'NOT_IN' ? 'var(--muted)' : color }}>{(st === 'WORKING' || st === 'BREAK') && <span className="pulse" style={{ background: color, marginRight: 2 }} />}{LABEL[st] || st}</span></div>
+      <div className="times"><div><span>Check-in</span><b>{fmtTime(r?.checkIn)}</b></div><div><span>Check-out</span><b>{fmtTime(r?.checkOut)}</b></div><div><span>Worked</span><b>{fmtMin(worked)}</b></div></div>
+      <div><div className="bar"><i style={{ width: `${pct}%`, background: pct >= 100 ? 'var(--primary-dark)' : color === COL.NOT_IN ? 'var(--border)' : color }} /></div>
+        <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 4 }}><span>{pct}% of {fmtMin(target)}</span>{r?.lateMinutes > 0 ? <span style={{ color: '#9A6516' }}>Late {r.lateMinutes}m</span> : <span>{e.shift ? `${e.shift.startTime}–${e.shift.endTime}` : 'No shift'}</span>}</div></div>
+    </div>
+  );
+}
+
+function Detail({ e, onClose }: { e: any; onClose: () => void }) {
+  const r = e.record; const evs = r?.events || [];
+  return <Modal title={e.name} onClose={onClose}>
+    <div className="row" style={{ marginBottom: 12 }}><Avatar name={e.name} src={e.photoUrl} /><div><div style={{ fontWeight: 600 }}>{e.employeeCode} · {e.designation || 'Employee'}</div><div className="small muted row" style={{ gap: 10 }}><span className="row" style={{ gap: 3 }}><MapPin size={12} />{e.office || 'No office'}</span><span className="row" style={{ gap: 3 }}><Clock size={12} />{e.shift ? `${e.shift.startTime}–${e.shift.endTime}` : 'No shift'}</span></div></div></div>
+    <div className="grid g3" style={{ marginBottom: 14 }}>{[['Check-in', fmtTime(r?.checkIn)], ['Check-out', fmtTime(r?.checkOut)], ['Worked', fmtMin(liveMin(r))], ['Break', fmtMin(r?.breakMinutes)], ['Late', r?.lateMinutes ? `${r.lateMinutes} min` : '–'], ['Status', LABEL[stateOf(e)] || stateOf(e)]].map(([l, v]) => <div key={l} className="card" style={{ padding: 10 }}><div className="small muted">{l}</div><b>{v}</b></div>)}</div>
+    <h3 style={{ marginBottom: 8 }}>Today's timeline</h3>
+    {evs.length ? <div className="timeline">{evs.map((v: any) => <div key={v.id} className="t"><div className="row" style={{ justifyContent: 'space-between' }}><b className="small">{v.type.replace('_', ' ').toLowerCase().replace(/^\w/, (c: string) => c.toUpperCase())}</b><span className="small">{fmtTime(v.at)}</span></div>
+      <div className="row small muted" style={{ gap: 8 }}><Badge v={v.verify} />{v.distanceM != null && <span>{Math.round(v.distanceM)} m from office</span>}</div>
+      {v.photo && !v.photo.deleted && <img src={photoUrl(v.photo.id)} alt="" style={{ width: 120, height: 120, objectFit: 'cover', borderRadius: 6, marginTop: 6, border: '1px solid var(--border)' }} />}</div>)}</div>
+      : <Empty text="No activity today" />}
+    <a className="btn" style={{ marginTop: 14 }} href={`/calendar?employee=${e.id}`}>Open full calendar</a>
+  </Modal>;
+}
+
+function Week() {
+  const monday = (d: string) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+  const [start, setStart] = useState(monday(todayIST()));
+  const [q, setQ] = useState('');
+  const { data, loading, reload } = useApi<any>(`/attendance/week?start=${start}`, [start]);
+  const { tick } = useLive(); useEffect(() => { if (tick) reload(); }, [tick]);
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(start + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + i); return d; });
+  const key = (d: Date) => d.toISOString().slice(0, 10);
+  const shift = (n: number) => { const d = new Date(start + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n * 7); setStart(key(d)); };
+  const today = todayIST();
+  const hol = new Set((data?.holidays || []).map((h: any) => h.date.slice(0, 10)));
+  const emps = (data?.employees || []).filter((e: any) => !q || `${e.name} ${e.employeeCode}`.toLowerCase().includes(q.toLowerCase()));
+  const cell = (e: any, d: Date) => {
+    const k = key(d), r = e.records.find((x: any) => x.date.slice(0, 10) === k);
+    if (r) { const st = r.checkIn && !r.checkOut && k === today ? 'WORKING' : r.status; return { st, r }; }
+    if (hol.has(k)) return { st: 'HOLIDAY' };
+    if (e.weeklyOffDays.includes(d.getUTCDay())) return { st: 'OFF' };
+    if (k > today) return { st: 'FUTURE' };
+    return { st: k === today ? 'NOT_IN' : 'ABSENT' };
+  };
+  const totals = days.map(d => (data?.employees || []).filter((e: any) => { const c = cell(e, d); return c.r?.checkIn; }).length);
+  return (<>
+    <div className="filters" style={{ justifyContent: 'space-between' }}>
+      <div className="row"><button className="icon-btn" onClick={() => shift(-1)}><ChevronLeft size={16} /></button><b style={{ minWidth: 200, textAlign: 'center' }}>{days[0].toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })} – {days[6].toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</b><button className="icon-btn" onClick={() => shift(1)}><ChevronRight size={16} /></button><button className="btn sm" onClick={() => setStart(monday(today))}>This week</button></div>
+      <div style={{ position: 'relative', minWidth: 220 }}><Search size={15} style={{ position: 'absolute', left: 10, top: 10, color: 'var(--muted)' }} /><input className="input" style={{ paddingLeft: 32 }} placeholder="Search employee" value={q} onChange={e => setQ(e.target.value)} /></div>
+    </div>
+    <div className="table-wrap week"><table>
+      <thead><tr><th style={{ minWidth: 200 }}>Employee</th>{days.map((d, i) => <th key={i} style={key(d) === today ? { color: 'var(--primary-dark)', background: 'var(--primary-light)' } : undefined}>{d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })}<div className="small muted" style={{ fontWeight: 400 }}>{data ? `${totals[i]} present` : ''}</div></th>)}<th>Total</th><th>Days</th><th>Late</th></tr></thead>
+      <tbody>{loading && !data ? Array.from({ length: 5 }).map((_, i) => <tr key={i}><td colSpan={11}><div className="sk" /></td></tr>)
+        : emps.length ? emps.map((e: any) => {
+          const recs = e.records; const total = recs.reduce((s: number, r: any) => s + (r.checkOut ? r.workMinutes : r.checkIn && r.date.slice(0, 10) === today ? Math.round((Date.now() - +new Date(r.checkIn)) / 60000) : 0), 0);
+          return <tr key={e.id}><td><div className="row"><Avatar name={e.name} src={e.photoUrl} /><div><div style={{ fontWeight: 500 }}>{e.name}</div><div className="small muted">{e.employeeCode}{e.department ? ` · ${e.department}` : ''}</div></div></div></td>
+            {days.map((d, i) => { const c = cell(e, d); const color = COL[c.st] || '#E5EAE6';
+              return <td key={i} className="cell">{c.st === 'FUTURE' ? <div className="wk" style={{ background: 'none' }}>&nbsp;</div>
+                : c.st === 'OFF' ? <div className="wk muted">Week off</div>
+                : <div className="wk" style={{ borderLeftColor: color, background: color + '14' }}><b style={{ color: c.st === 'NOT_IN' ? 'var(--muted)' : color }}>{LABEL[c.st] && !c.r ? LABEL[c.st] : (c.st === 'WORKING' ? 'Working' : c.st.replace('_', ' ').toLowerCase().replace(/^\w/, (x: string) => x.toUpperCase()))}</b>{c.r?.checkIn && <span>{fmtTime(c.r.checkIn)}–{c.r.checkOut ? fmtTime(c.r.checkOut) : '…'}</span>}{c.r?.checkIn && <div>{fmtMin(c.r.checkOut ? c.r.workMinutes : liveMin(c.r))}</div>}</div>}</td>; })}
+            <td><b>{fmtMin(total)}</b><div className="bar" style={{ width: 70, marginTop: 4 }}><i style={{ width: `${Math.min(100, total / (e.minWorkMinutes * (7 - e.weeklyOffDays.length)) * 100)}%` }} /></div></td>
+            <td>{recs.filter((r: any) => r.checkIn).length}</td><td>{recs.filter((r: any) => r.lateMinutes > 0).length || '–'}</td></tr>;
+        }) : <tr><td colSpan={11}><Empty text="No employees" /></td></tr>}</tbody>
+    </table></div>
+    <div className="legend" style={{ marginTop: 10 }}>{['PRESENT', 'LATE', 'HALF_DAY', 'ABSENT', 'LEAVE', 'HOLIDAY'].map(s => <Badge key={s} v={s} />)}</div>
   </>);
 }

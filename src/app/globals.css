@@ -97,3 +97,24 @@ tr:last-child td{border-bottom:none}tbody tr:hover{background:#FBFCFB}
 .tabs button.on{background:var(--primary-light);color:var(--primary-dark)}
 .empty-state{padding:32px;text-align:center;color:var(--muted)}
 .cred{background:var(--primary-light);border:1px solid #CFE7DA;border-radius:var(--r);padding:12px;font-family:ui-monospace,monospace}
+/* tracking */
+.track-sum{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}
+@media (max-width:900px){.track-sum{grid-template-columns:repeat(2,1fr)}}
+.track-sum button{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;text-align:left;cursor:pointer;transition:border-color var(--fast),background var(--fast)}
+.track-sum button.on{border-color:var(--primary);background:var(--primary-light)}
+.track-sum .n{font-size:20px;font-weight:600}
+.emp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.emp-card{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:border-color var(--fast),box-shadow var(--fast);border-top:3px solid var(--border);animation:fade .2s ease}
+.emp-card:hover{border-color:#CFE7DA;box-shadow:0 4px 14px rgba(22,132,91,.06)}
+.emp-card .times{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.emp-card .times div{background:var(--bg);border-radius:4px;padding:6px 8px}
+.emp-card .times span{display:block;font-size:11px;color:var(--muted)}
+.emp-card .times b{font-size:13px;font-weight:600}
+.bar{height:6px;background:var(--bg);border-radius:3px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--primary);transition:width .4s ease}
+.pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--primary);animation:pl 1.6s infinite}
+@keyframes pl{0%{box-shadow:0 0 0 0 rgba(22,132,91,.5)}70%{box-shadow:0 0 0 6px rgba(22,132,91,0)}100%{box-shadow:0 0 0 0 rgba(22,132,91,0)}}
+.week td.cell{padding:4px;min-width:92px}
+.wk{border-radius:4px;padding:5px 7px;font-size:11px;line-height:1.3;border-left:3px solid transparent;background:var(--bg)}
+.wk b{font-size:12px;display:block}
+.timeline{display:flex;flex-direction:column;gap:0;border-left:2px solid var(--border);margin-left:6px;padding-left:14px}
+.timeline .t{position:relative;padding:6px 0}.timeline .t:before{content:'';position:absolute;left:-20px;top:11px;width:10px;height:10px;border-radius:50%;background:var(--primary);border:2px solid #fff}
