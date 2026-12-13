@@ -15,7 +15,7 @@ export default function Login() {
   return (
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 16 }}>
       <form onSubmit={submit} className="card" style={{ width: '100%', maxWidth: 380, padding: 24, display: 'grid', gap: 14 }}>
-        <div className="row"><div className="avatar" style={{ background: 'var(--primary)', color: '#fff' }}>RA</div><div><h1>RarevoAtt</h1><div className="muted small">Admin sign in</div></div></div>
+        <div style={{ textAlign: 'center' }}><img src="/logo.png" alt="Rarevo" style={{ width: 120, height: 120 }} /><h1>RarevoAtt</h1><div className="muted small">Admin sign in</div></div>
         <div className="field"><label>Email</label><input className="input" type="email" value={email} onChange={e => setEmail(e.target.value)} required autoFocus /></div>
         <div className="field"><label>Password</label><input className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} required /></div>
         {err && <div className="small" style={{ color: 'var(--danger)' }}>{err}</div>}

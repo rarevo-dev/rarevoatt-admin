@@ -31,7 +31,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     <LiveProvider onNotification={n => { toast(n.title); setUnread(u => u + 1); }}>
       <div className="shell">
         <aside className={`sidebar${collapsed ? ' collapsed' : ''}${open ? ' open' : ''}`}>
-          <div className="brand"><div className="logo">RA</div><span className="lbl">RarevoAtt</span></div>
+          <div className="brand"><img src="/icon.png" alt="" className="logo" /><span className="lbl">RarevoAtt</span></div>
           <nav className="nav">
             {NAV.map(([href, label, Icon]) => <Link key={href} href={href} className={path.startsWith(href) ? 'active' : ''} title={label}><Icon size={17} /><span className="lbl">{label}</span></Link>)}
           </nav>

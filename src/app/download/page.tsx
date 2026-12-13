@@ -12,7 +12,7 @@ export default function DownloadPage() {
   return (
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 16 }}>
       <div style={{ width: '100%', maxWidth: 440, display: 'grid', gap: 12 }}>
-        <div className="row"><div className="avatar" style={{ background: 'var(--primary)', color: '#fff', width: 40, height: 40 }}>RA</div><div><h1>RarevoAtt</h1><div className="muted small">Employee attendance app</div></div></div>
+        <div style={{ textAlign: 'center' }}><img src="/logo.png" alt="Rarevo" style={{ width: 130, height: 130 }} /><h1>RarevoAtt</h1><div className="muted small">Employee attendance app</div></div>
         <div className="card" style={{ display: 'grid', gap: 10, order: isIOS ? 2 : 1 }}>
           <div className="row"><Smartphone size={18} color="var(--primary)" /><h2>Android</h2>{a?.version && <span className="badge b-PRESENT" style={{ marginLeft: 'auto' }}>v{a.version}</span>}</div>
           {a?.updateAvailable ? <>
