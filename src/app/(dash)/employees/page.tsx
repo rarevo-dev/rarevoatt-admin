@@ -1,0 +1,84 @@
+'use client';
+import { useState } from 'react';
+import { Plus, Search, KeyRound, Pencil, Copy, Eye } from 'lucide-react';
+import { api, fmtDate, fmtMin, fmtTime } from '@/lib/api';
+import { useApi } from '@/lib/hooks';
+import { Avatar, Badge, Field, Modal, SkeletonRows, Empty, useToast } from '@/components/ui';
+
+export default function Employees() {
+  const toast = useToast();
+  const [q, setQ] = useState({ search: '', departmentId: '', officeId: '', active: '', sort: 'createdAt:desc' });
+  const qs = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as any).toString();
+  const { data, loading, reload } = useApi<any[]>(`/employees?${qs}`, [qs]);
+  const deps = useApi<any[]>('/departments'); const offices = useApi<any[]>('/offices'); const shifts = useApi<any[]>('/shifts');
+  const [edit, setEdit] = useState<any>(null); const [creds, setCreds] = useState<any>(null); const [view, setView] = useState<any>(null);
+  const [newDep, setNewDep] = useState('');
+
+  async function save() {
+    try {
+      const body = { name: edit.name, email: edit.email, phone: edit.phone, designation: edit.designation, departmentId: edit.departmentId || null, officeId: edit.officeId || null, shiftId: edit.shiftId || null, active: edit.active ?? true };
+      if (edit.id) { await api(`/employees/${edit.id}`, { method: 'PATCH', json: body }); toast('Employee updated'); }
+      else { const r = await api('/employees', { method: 'POST', json: body }); setCreds({ name: edit.name, ...r.credentials }); }
+      setEdit(null); reload();
+    } catch (e: any) { toast(e.message, true); }
+  }
+  async function reset(e: any) {
+    if (!confirm(`Reset password for ${e.name}? Their current sessions will be signed out.`)) return;
+    try { const r = await api(`/employees/${e.id}/reset-password`, { method: 'POST' }); setCreds({ name: e.name, ...r }); } catch (x: any) { toast(x.message, true); }
+  }
+  async function addDep() { if (!newDep) return; const d = await api('/departments', { method: 'POST', json: { name: newDep } }); deps.reload(); setEdit({ ...edit, departmentId: d.id }); setNewDep(''); }
+
+  return (<>
+    <div className="page-head"><div><h1>Employees</h1><div className="muted small">{data?.length ?? 0} employees</div></div><button className="btn primary" onClick={() => setEdit({ active: true })}><Plus size={16} />Add employee</button></div>
+    <div className="filters">
+      <div style={{ position: 'relative', minWidth: 240 }}><Search size={15} style={{ position: 'absolute', left: 10, top: 10, color: 'var(--muted)' }} /><input className="input" style={{ paddingLeft: 32 }} placeholder="Search name, ID, email" value={q.search} onChange={e => setQ({ ...q, search: e.target.value })} /></div>
+      <select className="input" value={q.departmentId} onChange={e => setQ({ ...q, departmentId: e.target.value })}><option value="">All departments</option>{deps.data?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+      <select className="input" value={q.officeId} onChange={e => setQ({ ...q, officeId: e.target.value })}><option value="">All offices</option>{offices.data?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+      <select className="input" value={q.active} onChange={e => setQ({ ...q, active: e.target.value })}><option value="">All statuses</option><option value="true">Active</option><option value="false">Inactive</option></select>
+      <select className="input" value={q.sort} onChange={e => setQ({ ...q, sort: e.target.value })}><option value="createdAt:desc">Newest</option><option value="name:asc">Name A–Z</option><option value="employeeCode:asc">Employee ID</option></select>
+    </div>
+    <div className="table-wrap"><table>
+      <thead><tr><th>Employee</th><th>ID</th><th>Department</th><th>Designation</th><th>Office</th><th>Shift</th><th>Status</th><th></th></tr></thead>
+      <tbody>{loading && !data ? <SkeletonRows cols={8} /> : data?.length ? data.map(e => (
+        <tr key={e.id}><td><div className="row"><Avatar name={e.name} src={e.photoUrl} /><div><div style={{ fontWeight: 500 }}>{e.name}</div><div className="small muted">{e.email || e.phone || ''}</div></div></div></td>
+          <td>{e.employeeCode}</td><td>{e.department?.name || '–'}</td><td>{e.designation || '–'}</td><td>{e.office?.name || '–'}</td><td>{e.shift?.name || '–'}</td>
+          <td><Badge v={e.active ? 'PRESENT' : 'ABSENT'} label={e.active ? 'Active' : 'Inactive'} /></td>
+          <td><div className="row" style={{ gap: 2 }}><button className="icon-btn" title="View" onClick={() => setView(e)}><Eye size={15} /></button><button className="icon-btn" title="Edit" onClick={() => setEdit(e)}><Pencil size={15} /></button><button className="icon-btn" title="Reset password" onClick={() => reset(e)}><KeyRound size={15} /></button></div></td></tr>
+      )) : <tr><td colSpan={8}><Empty text="No employees yet. Add your first employee." /></td></tr>}</tbody>
+    </table></div>
+
+    {edit && <Modal title={edit.id ? 'Edit employee' : 'Add employee'} onClose={() => setEdit(null)} footer={<><button className="btn" onClick={() => setEdit(null)}>Cancel</button><button className="btn primary" onClick={save} disabled={!edit.name}>{edit.id ? 'Save' : 'Create & generate login'}</button></>}>
+      <div className="form">
+        <Field label="Full name *"><input className="input" value={edit.name || ''} onChange={e => setEdit({ ...edit, name: e.target.value })} /></Field>
+        <Field label="Designation"><input className="input" value={edit.designation || ''} onChange={e => setEdit({ ...edit, designation: e.target.value })} /></Field>
+        <Field label="Email"><input className="input" type="email" value={edit.email || ''} onChange={e => setEdit({ ...edit, email: e.target.value })} /></Field>
+        <Field label="Phone"><input className="input" value={edit.phone || ''} onChange={e => setEdit({ ...edit, phone: e.target.value })} /></Field>
+        <Field label="Department"><select className="input" value={edit.departmentId || ''} onChange={e => setEdit({ ...edit, departmentId: e.target.value })}><option value="">—</option>{deps.data?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
+        <Field label="New department"><div className="row"><input className="input" value={newDep} onChange={e => setNewDep(e.target.value)} placeholder="e.g. Sales" /><button className="btn" type="button" onClick={addDep}>Add</button></div></Field>
+        <Field label="Office location"><select className="input" value={edit.officeId || ''} onChange={e => setEdit({ ...edit, officeId: e.target.value })}><option value="">—</option>{offices.data?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
+        <Field label="Working shift"><select className="input" value={edit.shiftId || ''} onChange={e => setEdit({ ...edit, shiftId: e.target.value })}><option value="">—</option>{shifts.data?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
+        {edit.id && <Field label="Status"><select className="input" value={String(edit.active)} onChange={e => setEdit({ ...edit, active: e.target.value === 'true' })}><option value="true">Active</option><option value="false">Inactive</option></select></Field>}
+      </div>
+      {!edit.id && <p className="small muted" style={{ marginTop: 12 }}>An Employee ID and a temporary password are generated automatically. The employee must change the password at first login.</p>}
+    </Modal>}
+
+    {creds && <Modal title="Login credentials" onClose={() => setCreds(null)} footer={<button className="btn primary" onClick={() => setCreds(null)}>Done</button>}>
+      <p style={{ marginBottom: 10 }}>Share these with <b>{creds.name}</b> securely. The password is shown only once.</p>
+      <div className="cred">Employee ID: {creds.employeeId}<br />Temporary password: {creds.temporaryPassword}</div>
+      <button className="btn" style={{ marginTop: 10 }} onClick={() => { navigator.clipboard.writeText(`RarevoAtt login\nEmployee ID: ${creds.employeeId}\nTemporary password: ${creds.temporaryPassword}\nApp: ${location.origin}/download`); toast('Copied'); }}><Copy size={14} />Copy message</button>
+    </Modal>}
+
+    {view && <Profile emp={view} onClose={() => setView(null)} />}
+  </>);
+}
+
+function Profile({ emp, onClose }: { emp: any; onClose: () => void }) {
+  const hist = useApi<any[]>(`/attendance/records?range=month&employeeId=${emp.id}`);
+  return <Modal wide title={emp.name} onClose={onClose}>
+    <div className="row" style={{ marginBottom: 14 }}><Avatar name={emp.name} src={emp.photoUrl} /><div><div style={{ fontWeight: 600 }}>{emp.employeeCode} · {emp.designation || 'Employee'}</div><div className="small muted">{emp.department?.name || 'No department'} · {emp.office?.name || 'No office'} · {emp.shift?.name || 'No shift'}</div></div></div>
+    <h3 style={{ marginBottom: 8 }}>This month's attendance</h3>
+    <div className="table-wrap"><table><thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Worked</th><th>Late</th></tr></thead>
+      <tbody>{hist.loading ? <SkeletonRows cols={6} rows={4} /> : hist.data?.length ? hist.data.map(r => <tr key={r.id}><td>{fmtDate(r.date)}</td><td><Badge v={r.status} /></td><td>{fmtTime(r.checkIn)}</td><td>{fmtTime(r.checkOut)}</td><td>{fmtMin(r.workMinutes)}</td><td>{r.lateMinutes ? `${r.lateMinutes}m` : '–'}</td></tr>) : <tr><td colSpan={6}><Empty text="No records this month" /></td></tr>}</tbody></table></div>
+    <a className="btn" style={{ marginTop: 10 }} href={`/calendar?employee=${emp.id}`}>Open calendar</a>
+  </Modal>;
+}

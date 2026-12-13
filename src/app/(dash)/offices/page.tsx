@@ -1,0 +1,39 @@
+'use client';
+import { useState } from 'react';
+import { Plus, Pencil, Crosshair } from 'lucide-react';
+import { api } from '@/lib/api';
+import { useApi } from '@/lib/hooks';
+import { Badge, Empty, Field, Modal, SkeletonRows, useToast } from '@/components/ui';
+
+export default function Offices() {
+  const toast = useToast();
+  const { data, loading, reload } = useApi<any[]>('/offices'); const emps = useApi<any[]>('/employees');
+  const [o, setO] = useState<any>(null);
+  const open = (x?: any) => setO(x ? { ...x, latitude: x.geofence?.latitude, longitude: x.geofence?.longitude, radiusM: x.geofence?.radiusM, employeeIds: emps.data?.filter(e => e.officeId === x.id).map(e => e.id) || [] } : { active: true, radiusM: 150, timezone: 'Asia/Kolkata', employeeIds: [] });
+  async function save() {
+    const lat = +o.latitude, lng = +o.longitude;
+    if (!(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180)) return toast('Enter a valid latitude and longitude', true);
+    try { await api(o.id ? `/offices/${o.id}` : '/offices', { method: o.id ? 'PATCH' : 'POST', json: { name: o.name, address: o.address, timezone: o.timezone, active: o.active, latitude: lat, longitude: lng, radiusM: +o.radiusM, employeeIds: o.employeeIds } }); toast('Office saved'); setO(null); reload(); emps.reload(); } catch (e: any) { toast(e.message, true); }
+  }
+  const here = () => navigator.geolocation.getCurrentPosition(p => setO({ ...o, latitude: p.coords.latitude.toFixed(6), longitude: p.coords.longitude.toFixed(6) }), () => toast('Could not read location', true), { enableHighAccuracy: true });
+  return (<>
+    <div className="page-head"><div><h1>Office Location Settings</h1><div className="muted small">GPS coordinates and radius are used to verify attendance.</div></div><button className="btn primary" onClick={() => open()}><Plus size={15} />Add office</button></div>
+    <div className="table-wrap"><table><thead><tr><th>Office</th><th>Address</th><th>Latitude</th><th>Longitude</th><th>Radius</th><th>Shifts</th><th>Employees</th><th>Status</th><th></th></tr></thead>
+      <tbody>{loading && !data ? <SkeletonRows cols={9} /> : data?.length ? data.map(x => <tr key={x.id}><td style={{ fontWeight: 500 }}>{x.name}</td><td style={{ whiteSpace: 'normal', maxWidth: 240 }}>{x.address || '–'}</td><td>{x.geofence?.latitude ?? '–'}</td><td>{x.geofence?.longitude ?? '–'}</td><td>{x.geofence?.radiusM ?? '–'} m</td><td>{x.shifts.map((s: any) => s.name).join(', ') || '–'}</td><td>{x._count.employees}</td><td><Badge v={x.active ? 'PRESENT' : 'ABSENT'} label={x.active ? 'Active' : 'Inactive'} /></td><td><button className="icon-btn" onClick={() => open(x)}><Pencil size={15} /></button></td></tr>) : <tr><td colSpan={9}><Empty text="No offices yet. Add your first office location." /></td></tr>}</tbody></table></div>
+    {o && <Modal wide title={o.id ? 'Edit office' : 'Add office'} onClose={() => setO(null)} footer={<><button className="btn" onClick={() => setO(null)}>Cancel</button><button className="btn primary" disabled={!o.name || o.latitude === undefined || o.longitude === undefined} onClick={save}>Save</button></>}>
+      <div className="form">
+        <Field label="Office name"><input className="input" value={o.name || ''} onChange={e => setO({ ...o, name: e.target.value })} /></Field>
+        <Field label="Status"><select className="input" value={String(o.active)} onChange={e => setO({ ...o, active: e.target.value === 'true' })}><option value="true">Active</option><option value="false">Inactive</option></select></Field>
+        <Field label="Office address" full><input className="input" value={o.address || ''} onChange={e => setO({ ...o, address: e.target.value })} /></Field>
+        <Field label="Latitude"><input className="input" inputMode="decimal" value={o.latitude ?? ''} onChange={e => setO({ ...o, latitude: e.target.value })} placeholder="17.385044" /></Field>
+        <Field label="Longitude"><input className="input" inputMode="decimal" value={o.longitude ?? ''} onChange={e => setO({ ...o, longitude: e.target.value })} placeholder="78.486671" /></Field>
+        <Field label="Permitted GPS radius (metres)"><input className="input" type="number" min={20} value={o.radiusM} onChange={e => setO({ ...o, radiusM: e.target.value })} /></Field>
+        <Field label="Timezone"><input className="input" value={o.timezone} onChange={e => setO({ ...o, timezone: e.target.value })} /></Field>
+        <div className="full"><button className="btn sm" type="button" onClick={here}><Crosshair size={13} />Use my current location</button></div>
+        <Field label="Assigned employees" full><div style={{ maxHeight: 180, overflow: 'auto', border: '1px solid var(--border)', borderRadius: 6, padding: 8, display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))', gap: 4 }}>
+          {emps.data?.map(e => <label key={e.id} className="row small" style={{ gap: 6 }}><input type="checkbox" checked={o.employeeIds.includes(e.id)} onChange={ev => setO({ ...o, employeeIds: ev.target.checked ? [...o.employeeIds, e.id] : o.employeeIds.filter((x: string) => x !== e.id) })} />{e.name} <span className="muted">{e.employeeCode}</span></label>)}</div></Field>
+        <p className="small muted full">Assign working shifts to this office from Shifts & Working Hours.</p>
+      </div>
+    </Modal>}
+  </>);
+}

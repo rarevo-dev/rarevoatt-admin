@@ -1,0 +1,68 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { LayoutDashboard, Users, Radio, ClipboardList, CalendarDays, Plane, Clock, Building2, BarChart3, ShieldCheck, Bell, Settings, Menu, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { api, fmtDT, getToken, setToken } from '@/lib/api';
+import { LiveProvider } from '@/lib/live';
+import { ToastProvider, useToast } from '@/components/ui';
+
+const NAV = [
+  ['/overview', 'Overview', LayoutDashboard], ['/employees', 'Employees', Users], ['/live', 'Live Attendance', Radio],
+  ['/records', 'Attendance Records', ClipboardList], ['/calendar', 'Attendance Calendar', CalendarDays], ['/leave', 'Leave Management', Plane],
+  ['/shifts', 'Shifts & Working Hours', Clock], ['/offices', 'Office Locations', Building2], ['/reports', 'Reports & Analytics', BarChart3],
+  ['/accounts', 'Account Management', ShieldCheck], ['/notifications', 'Notifications', Bell], ['/settings', 'Settings', Settings],
+] as const;
+
+function Shell({ children }: { children: React.ReactNode }) {
+  const path = usePathname(); const router = useRouter(); const toast = useToast();
+  const [collapsed, setCollapsed] = useState(false); const [open, setOpen] = useState(false);
+  const [admin, setAdmin] = useState<any>(null); const [unread, setUnread] = useState(0);
+  const [bell, setBell] = useState(false); const [items, setItems] = useState<any[]>([]);
+  const ddRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { if (!getToken()) router.replace('/login'); else { setAdmin(JSON.parse(localStorage.getItem('rva_admin') || 'null')); refreshCount(); } }, []);
+  useEffect(() => setOpen(false), [path]);
+  useEffect(() => { const h = (e: MouseEvent) => { if (ddRef.current && !ddRef.current.contains(e.target as Node)) setBell(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, []);
+  const refreshCount = () => api('/notifications/unread-count').then(r => setUnread(r.count)).catch(() => {});
+  async function openBell() { setBell(b => !b); setItems(await api('/notifications')); }
+
+  return (
+    <LiveProvider onNotification={n => { toast(n.title); setUnread(u => u + 1); }}>
+      <div className="shell">
+        <aside className={`sidebar${collapsed ? ' collapsed' : ''}${open ? ' open' : ''}`}>
+          <div className="brand"><div className="logo">RA</div><span className="lbl">RarevoAtt</span></div>
+          <nav className="nav">
+            {NAV.map(([href, label, Icon]) => <Link key={href} href={href} className={path.startsWith(href) ? 'active' : ''} title={label}><Icon size={17} /><span className="lbl">{label}</span></Link>)}
+          </nav>
+          <div className="nav" style={{ flex: 'none', borderTop: '1px solid var(--border)' }}>
+            <a href="#" onClick={() => { setToken(null); router.replace('/login'); }}><LogOut size={17} /><span className="lbl">Sign out</span></a>
+          </div>
+        </aside>
+        <div className={`backdrop${open ? ' show' : ''}`} onClick={() => setOpen(false)} />
+        <div className={`main${collapsed ? ' wide' : ''}`}>
+          <header className="topbar">
+            <button className="icon-btn mobile-only" onClick={() => (window.innerWidth <= 1024 ? setOpen(true) : setCollapsed(c => !c))} aria-label="Toggle menu">
+              {typeof window !== 'undefined' && window.innerWidth <= 1024 ? <Menu size={18} /> : collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            </button>
+            <div style={{ flex: 1 }} />
+            <div className="dd" ref={ddRef}>
+              <button className="icon-btn" onClick={openBell} aria-label="Notifications" style={{ position: 'relative' }}>
+                <Bell size={18} />{unread > 0 && <span style={{ position: 'absolute', top: 4, right: 4, background: 'var(--danger)', color: '#fff', fontSize: 10, borderRadius: 3, padding: '0 4px' }}>{unread > 99 ? '99+' : unread}</span>}
+              </button>
+              {bell && <div className="dd-menu">
+                <div className="card-head" style={{ padding: '10px 12px', margin: 0, borderBottom: '1px solid var(--border)' }}><h3>Notifications</h3><button className="btn sm" onClick={async () => { await api('/notifications/read-all', { method: 'POST' }); setUnread(0); setItems(i => i.map(x => ({ ...x, read: true }))); }}>Mark all read</button></div>
+                {items.length === 0 ? <div className="empty-state small">No notifications</div> : items.slice(0, 20).map(n => <div key={n.id} style={{ padding: '9px 12px', borderBottom: '1px solid var(--border)', background: n.read ? '#fff' : '#F6FBF8' }}><div style={{ fontWeight: 500 }}>{n.title}</div><div className="small muted">{n.body}</div><div className="small muted">{fmtDT(n.createdAt)}</div></div>)}
+                <Link href="/notifications" className="small" style={{ display: 'block', padding: 10, textAlign: 'center', color: 'var(--primary)' }} onClick={() => setBell(false)}>View all</Link>
+              </div>}
+            </div>
+            <div className="row" style={{ marginLeft: 6 }}><div className="avatar">{(admin?.name || 'A')[0]}</div><div className="lbl" style={{ lineHeight: 1.2 }}><div style={{ fontWeight: 500 }}>{admin?.name}</div><div className="small muted">{admin?.role?.replace('_', ' ')}</div></div></div>
+          </header>
+          <main className="content">{children}</main>
+        </div>
+      </div>
+    </LiveProvider>
+  );
+}
+
+export default function DashLayout({ children }: { children: React.ReactNode }) { return <ToastProvider><Shell>{children}</Shell></ToastProvider>; }
