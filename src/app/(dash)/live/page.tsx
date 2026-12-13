@@ -82,7 +82,7 @@ function Detail({ e, onClose }: { e: any; onClose: () => void }) {
     <div className="grid g3" style={{ marginBottom: 14 }}>{[['Check-in', fmtTime(r?.checkIn)], ['Check-out', fmtTime(r?.checkOut)], ['Worked', fmtMin(liveMin(r))], ['Break', fmtMin(r?.breakMinutes)], ['Late', r?.lateMinutes ? `${r.lateMinutes} min` : '–'], ['Status', LABEL[stateOf(e)] || stateOf(e)]].map(([l, v]) => <div key={l} className="card" style={{ padding: 10 }}><div className="small muted">{l}</div><b>{v}</b></div>)}</div>
     <h3 style={{ marginBottom: 8 }}>Today's timeline</h3>
     {evs.length ? <div className="timeline">{evs.map((v: any) => <div key={v.id} className="t"><div className="row" style={{ justifyContent: 'space-between' }}><b className="small">{v.type.replace('_', ' ').toLowerCase().replace(/^\w/, (c: string) => c.toUpperCase())}</b><span className="small">{fmtTime(v.at)}</span></div>
-      <div className="row small muted" style={{ gap: 8 }}><Badge v={v.verify} />{v.distanceM != null && <span>{Math.round(v.distanceM)} m from office</span>}</div>
+      <div className="row small muted" style={{ gap: 8 }}><Badge v={v.verify} />{v.method && <span className="badge">{({ biometric: 'Fingerprint/Face', selfie: 'Selfie', manual: 'Manual' } as any)[v.method]}</span>}{v.distanceM != null && <span>{Math.round(v.distanceM)} m from office</span>}</div>
       {v.photo && !v.photo.deleted && <img src={photoUrl(v.photo.id)} alt="" style={{ width: 120, height: 120, objectFit: 'cover', borderRadius: 6, marginTop: 6, border: '1px solid var(--border)' }} />}</div>)}</div>
       : <Empty text="No activity today" />}
     <a className="btn" style={{ marginTop: 14 }} href={`/calendar?employee=${e.id}`}>Open full calendar</a>

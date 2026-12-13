@@ -7,7 +7,7 @@ import { Field, useToast } from '@/components/ui';
 
 export default function Settings() {
   const toast = useToast();
-  const s = useApi<any>('/admin/settings'); const rel = useApi<any[]>('/app/releases');
+  const s = useApi<any>('/admin/settings'); const deps = useApi<any[]>('/departments'); const [dn, setDn] = useState(''); const rel = useApi<any[]>('/app/releases');
   const [form, setForm] = useState<any>({ photoRetentionDays: 90, companyName: 'Rarevo' });
   useEffect(() => { if (s.data) setForm((f: any) => ({ ...f, ...s.data })); }, [s.data]);
   const [r, setR] = useState<any>({ platform: 'ANDROID', mandatory: false }); const [file, setFile] = useState<File | null>(null); const [busy, setBusy] = useState(false);
@@ -26,6 +26,10 @@ export default function Settings() {
           <p className="small muted full">Expired selfies are deleted automatically every night. Attendance records are kept.</p>
           <div className="full"><button className="btn primary" onClick={save}>Save settings</button></div>
         </div></div>
+      <div className="card"><div className="card-head"><h2>Departments</h2></div>
+        <div className="row" style={{ marginBottom: 10 }}><input className="input" placeholder="New department, e.g. Sales" value={dn} onChange={e => setDn(e.target.value)} /><button className="btn primary" disabled={!dn} onClick={async () => { try { await api('/departments', { method: 'POST', json: { name: dn } }); setDn(''); deps.reload(); toast('Department added'); } catch (e: any) { toast(e.message, true); } }}>Add</button></div>
+        <div className="table-wrap"><table><thead><tr><th>Department</th><th>Employees</th><th></th></tr></thead><tbody>{deps.data?.length ? deps.data.map(d => <tr key={d.id}><td>{d.name}</td><td>{d._count?.employees ?? 0}</td><td style={{ textAlign: 'right' }}><button className="btn sm" onClick={async () => { const n = prompt('Rename department', d.name); if (n) { await api(`/departments/${d.id}`, { method: 'PATCH', json: { name: n } }); deps.reload(); } }}>Rename</button> <button className="btn sm danger" onClick={async () => { if (confirm(`Delete ${d.name}? Its employees will have no department.`)) { await api(`/departments/${d.id}`, { method: 'DELETE' }); deps.reload(); } }}>Delete</button></td></tr>) : <tr><td colSpan={3} className="muted">No departments yet</td></tr>}</tbody></table></div>
+      </div>
       <div className="card"><div className="card-head"><h2>Mobile app releases</h2><a className="btn sm" href="/download" target="_blank">Open download page</a></div>
         <div className="form">
           <Field label="Platform"><select className="input" value={r.platform} onChange={e => setR({ ...r, platform: e.target.value })}><option value="ANDROID">Android (APK)</option><option value="IOS">iOS (TestFlight / App Store link)</option></select></Field>
