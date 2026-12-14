@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutDashboard, Users, Radio, ClipboardList, CalendarDays, Plane, Clock, Building2, BarChart3, ShieldCheck, Bell, Settings, Menu, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { LayoutDashboard, Users, Radio, MonitorSmartphone, ClipboardList, CalendarDays, Plane, Clock, Building2, BarChart3, ShieldCheck, Bell, Settings, Menu, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { api, fmtDT, getToken, setToken } from '@/lib/api';
 import { LiveProvider } from '@/lib/live';
 import { ToastProvider, useToast } from '@/components/ui';
@@ -11,7 +11,7 @@ const NAV = [
   ['/overview', 'Overview', LayoutDashboard], ['/employees', 'Employees', Users], ['/live', 'Live Attendance', Radio],
   ['/records', 'Attendance Records', ClipboardList], ['/calendar', 'Attendance Calendar', CalendarDays], ['/leave', 'Leave Management', Plane],
   ['/shifts', 'Shifts & Working Hours', Clock], ['/offices', 'Office Locations', Building2], ['/reports', 'Reports & Analytics', BarChart3],
-  ['/accounts', 'Account Management', ShieldCheck], ['/notifications', 'Notifications', Bell], ['/settings', 'Settings', Settings],
+  ['/devices', 'Devices & Logins', MonitorSmartphone], ['/accounts', 'Account Management', ShieldCheck], ['/notifications', 'Notifications', Bell], ['/settings', 'Settings', Settings],
 ] as const;
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -24,16 +24,17 @@ function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (!getToken()) router.replace('/login'); else { setAdmin(JSON.parse(localStorage.getItem('rva_admin') || 'null')); refreshCount(); } }, []);
   useEffect(() => setOpen(false), [path]);
   useEffect(() => { const h = (e: MouseEvent) => { if (ddRef.current && !ddRef.current.contains(e.target as Node)) setBell(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, []);
-  const refreshCount = () => api('/notifications/unread-count').then(r => setUnread(r.count)).catch(() => {});
+  const [devReq, setDevReq] = useState(0);
+  const refreshCount = () => { api('/notifications/unread-count').then(r => setUnread(r.count)).catch(() => {}); api('/device-requests?status=PENDING').then(r => setDevReq(r.length)).catch(() => {}); };
   async function openBell() { setBell(b => !b); setItems(await api('/notifications')); }
 
   return (
-    <LiveProvider onNotification={n => { toast(n.title); setUnread(u => u + 1); }}>
+    <LiveProvider onNotification={n => { toast(n.title); setUnread(u => u + 1); if (String(n.type).startsWith('device')) refreshCount(); }}>
       <div className="shell">
         <aside className={`sidebar${collapsed ? ' collapsed' : ''}${open ? ' open' : ''}`}>
           <div className="brand"><img src="/icon.png" alt="" className="logo" /><span className="lbl">RarevoAtt</span></div>
           <nav className="nav">
-            {NAV.map(([href, label, Icon]) => <Link key={href} href={href} className={path.startsWith(href) ? 'active' : ''} title={label}><Icon size={17} /><span className="lbl">{label}</span></Link>)}
+            {NAV.map(([href, label, Icon]) => <Link key={href} href={href} className={path.startsWith(href) ? 'active' : ''} title={label}><Icon size={17} /><span className="lbl">{label}</span>{href === '/devices' && devReq > 0 && <span className="nav-count">{devReq}</span>}</Link>)}
           </nav>
           <div className="nav" style={{ flex: 'none', borderTop: '1px solid var(--border)' }}>
             <a href="#" onClick={() => { setToken(null); router.replace('/login'); }}><LogOut size={17} /><span className="lbl">Sign out</span></a>

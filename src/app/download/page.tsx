@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Download, Smartphone, Apple, ShieldCheck } from 'lucide-react';
+import { Download, Smartphone, Apple, ShieldCheck, Share, SquarePlus, Globe } from 'lucide-react';
 
 export default function DownloadPage() {
   const [a, setA] = useState<any>(null); const [i, setI] = useState<any>(null); const [isIOS, setIOS] = useState(false);
@@ -23,8 +23,14 @@ export default function DownloadPage() {
         </div>
         <div className="card" style={{ display: 'grid', gap: 10, order: isIOS ? 1 : 2 }}>
           <div className="row"><Apple size={18} /><h2>iPhone</h2>{i?.version && <span className="badge b-PRESENT" style={{ marginLeft: 'auto' }}>v{i.version}</span>}</div>
-          {i?.downloadUrl ? <a className="btn primary" style={{ justifyContent: 'center', height: 42 }} href={i.downloadUrl}>Install via TestFlight / App Store</a>
-            : <div className="small muted">iPhone apps can only be installed through the App Store or TestFlight. The iOS version will be available here once it's published.</div>}
+          <a className="btn primary" style={{ justifyContent: 'center', height: 42 }} href="/app/"><Globe size={16} />Open the RarevoAtt web app</a>
+          <ol className="small muted" style={{ paddingLeft: 18, display: 'grid', gap: 3 }}>
+            <li>Open this page in <b>Safari</b> and tap <b>Open the RarevoAtt web app</b>.</li>
+            <li>Tap <Share size={12} style={{ verticalAlign: -2 }} /> <b>Share</b>, then <SquarePlus size={12} style={{ verticalAlign: -2 }} /> <b>Add to Home Screen</b>.</li>
+            <li>Open RarevoAtt from your home screen, sign in, and allow location, camera and notifications.</li>
+          </ol>
+          <div className="small muted">Works on any phone or computer browser too. Same screens as the Android app.</div>
+          {i?.downloadUrl && <a className="btn" style={{ justifyContent: 'center' }} href={i.downloadUrl}>Install via TestFlight / App Store</a>}
         </div>
         <div className="row small muted" style={{ justifyContent: 'center', order: 3 }}><ShieldCheck size={14} />Official RarevoAtt app from your company</div>
       </div>
