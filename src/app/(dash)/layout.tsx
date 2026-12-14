@@ -23,6 +23,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { if (!getToken()) router.replace('/login'); else { setAdmin(JSON.parse(localStorage.getItem('rva_admin') || 'null')); refreshCount(); } }, []);
   useEffect(() => setOpen(false), [path]);
+  useEffect(() => { const h = () => refreshCount(); window.addEventListener('rva-devices', h); return () => window.removeEventListener('rva-devices', h); }, []);
   useEffect(() => { const h = (e: MouseEvent) => { if (ddRef.current && !ddRef.current.contains(e.target as Node)) setBell(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, []);
   const [devReq, setDevReq] = useState(0);
   const refreshCount = () => { api('/notifications/unread-count').then(r => setUnread(r.count)).catch(() => {}); api('/device-requests?status=PENDING').then(r => setDevReq(r.length)).catch(() => {}); };

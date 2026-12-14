@@ -92,7 +92,7 @@ export function DevicesPage() {
   const act = useApi<any[]>('/devices/active');
   const ev = useApi<any[]>('/device-events?take=300');
   const [q, setQ] = useState('');
-  const reload = () => { reqs.reload(); act.reload(); ev.reload(); };
+  const reload = () => { reqs.reload(); act.reload(); ev.reload(); window.dispatchEvent(new Event('rva-devices')); };
   const match = (e: any) => !q || `${e.name} ${e.employeeCode}`.toLowerCase().includes(q.toLowerCase());
   return <>
     <div className="page-head"><div><h1>Devices & Logins</h1><div className="muted small">Each Employee ID can be logged in on one device at a time.</div></div>
