@@ -8,10 +8,10 @@ import { Field, useToast } from '@/components/ui';
 export default function Settings() {
   const toast = useToast();
   const s = useApi<any>('/admin/settings'); const deps = useApi<any[]>('/departments'); const [dn, setDn] = useState(''); const rel = useApi<any[]>('/app/releases');
-  const [form, setForm] = useState<any>({ photoRetentionDays: 90, companyName: 'Rarevo' });
+  const [form, setForm] = useState<any>({ photoRetentionDays: 90, companyName: 'Rarevo', autoCheckoutAfterMinutes: 180 });
   useEffect(() => { if (s.data) setForm((f: any) => ({ ...f, ...s.data })); }, [s.data]);
   const [r, setR] = useState<any>({ platform: 'ANDROID', mandatory: false }); const [file, setFile] = useState<File | null>(null); const [busy, setBusy] = useState(false);
-  async function save() { try { await api('/admin/settings', { method: 'PUT', json: { ...form, photoRetentionDays: +form.photoRetentionDays } }); toast('Settings saved'); } catch (e: any) { toast(e.message, true); } }
+  async function save() { try { await api('/admin/settings', { method: 'PUT', json: { ...form, photoRetentionDays: +form.photoRetentionDays, autoCheckoutAfterMinutes: +form.autoCheckoutAfterMinutes } }); toast('Settings saved'); } catch (e: any) { toast(e.message, true); } }
   async function upload() {
     const fd = new FormData(); Object.entries(r).forEach(([k, v]) => fd.append(k, String(v))); if (file) fd.append('file', file);
     setBusy(true); try { await api('/admin/releases', { method: 'POST', body: fd }); toast('Release published'); rel.reload(); setFile(null); } catch (e: any) { toast(e.message, true); } finally { setBusy(false); }
@@ -24,6 +24,8 @@ export default function Settings() {
           <Field label="Company name"><input className="input" value={form.companyName || ''} onChange={e => setForm({ ...form, companyName: e.target.value })} /></Field>
           <Field label="Selfie retention (days, 0 = keep)"><input className="input" type="number" min={0} value={form.photoRetentionDays} onChange={e => setForm({ ...form, photoRetentionDays: e.target.value })} /></Field>
           <p className="small muted full">Expired selfies are deleted automatically every night. Attendance records are kept.</p>
+          <Field label="Close forgotten check-outs after shift end (minutes)"><input className="input" type="number" min={0} value={form.autoCheckoutAfterMinutes} onChange={e => setForm({ ...form, autoCheckoutAfterMinutes: e.target.value })} /></Field>
+          <p className="small muted full">Employees leaving the office after their shift are checked out by the app at that moment. If the phone never reports leaving, the day is closed at the shift end once this much time has passed.</p>
           <div className="full"><button className="btn primary" onClick={save}>Save settings</button></div>
         </div></div>
       <div className="card"><div className="card-head"><h2>Departments</h2></div>
