@@ -4,6 +4,7 @@
 const PWA = process.env.PWA_ORIGIN || (process.env.NODE_ENV === 'development' ? 'http://localhost:3200' : 'http://pwa');
 export default {
   output: 'standalone',
+  skipTrailingSlashRedirect: true, // /app/ must keep its slash (web app base path)
   async redirects() {
     return [{ source: '/app', destination: '/app/', permanent: false }];
   },
