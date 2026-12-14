@@ -24,7 +24,7 @@ h1{font-size:20px;font-weight:600}h2{font-size:15px;font-weight:600}h3{font-size
 .main.wide{margin-left:64px}
 .topbar .lbl{white-space:nowrap}
 .topbar{height:56px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;padding:0 20px;position:sticky;top:0;z-index:30}
-.content{padding:20px;max-width:1440px}
+.content{padding:20px;max-width:2200px}
 .page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
 .backdrop{display:none}
 @media (max-width:1024px){
@@ -32,6 +32,10 @@ h1{font-size:20px;font-weight:600}h2{font-size:15px;font-weight:600}h3{font-size
   .main,.main.wide{margin-left:0}.backdrop.show{display:block;position:fixed;inset:0;background:rgba(32,41,35,.3);z-index:35}
   .content{padding:14px}
 }
+/* Fit the screen: laptops (often 1920 px screens at 125-150% Windows scaling) get a compact scale,
+   the same look as browser zoom 85-90%, so the dashboard fits without zooming out by hand. */
+@media (min-width:1025px) and (max-width:1439px){html{zoom:.85}}
+@media (min-width:1440px) and (max-width:1679px){html{zoom:.92}}
 /* components */
 .card{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:16px}
 .card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
@@ -102,9 +106,10 @@ tr:last-child td{border-bottom:none}tbody tr:hover{background:#FBFCFB}
 .track-sum{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
 @media (max-width:1100px){.track-sum{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:600px){.track-sum{grid-template-columns:repeat(2,1fr)}}
-.track-sum button{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;text-align:left;cursor:pointer;transition:border-color var(--fast),background var(--fast)}
+.track-sum button{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;text-align:left;cursor:pointer;min-width:0;transition:border-color var(--fast),background var(--fast)}
 .track-sum button.on{border-color:var(--primary);background:var(--primary-light)}
 .track-sum .n{font-size:20px;font-weight:600}
+.track-sum .muted{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .emp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 .emp-card{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:border-color var(--fast),box-shadow var(--fast);border-top:3px solid var(--border);animation:fade .2s ease}
 .emp-card:hover{border-color:#CFE7DA;box-shadow:0 4px 14px rgba(22,132,91,.06)}
