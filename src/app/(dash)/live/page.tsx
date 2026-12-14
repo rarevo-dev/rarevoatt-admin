@@ -1,23 +1,42 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, LayoutGrid, CalendarRange, Search, Clock, MapPin } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LayoutGrid, CalendarRange, Search, Clock, MapPin, Fingerprint, Camera, DoorOpen, WifiOff } from 'lucide-react';
 import { api, fmtMin, fmtTime, liveMin, photoUrl } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { useLive } from '@/lib/live';
 import { Avatar, Badge, Empty, Modal } from '@/components/ui';
 
-const COL: Record<string, string> = { PRESENT: '#16845B', WORKING: '#16845B', LATE: '#E6A23C', HALF_DAY: '#E6A23C', ABSENT: '#DC5555', LEAVE: '#3B5FA8', HOLIDAY: '#6A4BAA', OUT: '#77817A', NOT_IN: '#E5EAE6' };
+const COL: Record<string, string> = { ARRIVED: '#2F7FC1', VERIFYING: '#7A5AF8', LEFT: '#C0782B', PRESENT: '#16845B', WORKING: '#16845B', LATE: '#E6A23C', HALF_DAY: '#E6A23C', ABSENT: '#DC5555', LEAVE: '#3B5FA8', HOLIDAY: '#6A4BAA', OUT: '#77817A', NOT_IN: '#E5EAE6' };
 const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 
-/** Today status of one employee: WORKING / OUT (checked out) / NOT_IN / record status */
+/** Today status of one employee: ARRIVED / VERIFYING / LEFT (before check-in), WORKING / OUT (checked out) / NOT_IN / record status */
 function stateOf(e: any): string {
-  const r = e.record;
+  const r = e.record, p = e.presence;
+  if (!r?.checkIn && p && ['ARRIVED', 'VERIFYING', 'LEFT'].includes(p.stage)) return p.stage;
   if (!r) return 'NOT_IN';
   if (r.checkIn && !r.checkOut) return r.events?.at(-1)?.type === 'BREAK_START' ? 'BREAK' : 'WORKING';
   if (r.checkOut) return 'OUT';
   return r.status;
 }
-const LABEL: Record<string, string> = { WORKING: 'Working', BREAK: 'On break', OUT: 'Checked out', NOT_IN: 'Not checked in', LEAVE: 'On leave', HOLIDAY: 'Holiday', ABSENT: 'Absent' };
+const sinceMin = (d?: string) => (d ? Math.max(0, Math.round((Date.now() - +new Date(d)) / 60000)) : 0);
+const waitFor = (vm?: string) => (vm === 'SELFIE' ? 'selfie' : vm === 'BIOMETRIC' ? 'fingerprint / face' : 'fingerprint, face or selfie');
+
+/** One line explaining where someone is before check-in, e.g. "Reached 9:12 · waiting for selfie (8 min)". */
+function PresenceLine({ e }: { e: any }) {
+  const p = e.presence, st = stateOf(e);
+  if (!p || !['ARRIVED', 'VERIFYING', 'LEFT'].includes(st)) return null;
+  const color = COL[st];
+  const [Icon, text] = st === 'VERIFYING'
+    ? [p.method === 'selfie' ? Camera : Fingerprint, p.method === 'selfie' ? `Taking selfie now · reached ${fmtTime(p.arrivedAt)}` : p.method === 'biometric' ? `Confirming fingerprint / face now · reached ${fmtTime(p.arrivedAt)}` : `Verifying now · reached ${fmtTime(p.arrivedAt)}`]
+    : st === 'LEFT'
+      ? [DoorOpen, `Came ${fmtTime(p.arrivedAt)}, left ${fmtTime(p.leftAt)} without checking in`]
+      : [MapPin, `Reached ${fmtTime(p.arrivedAt)} · waiting for ${waitFor(e.shift?.verifyMethod)} (${fmtMin(sinceMin(p.arrivedAt)) === '–' ? 'just now' : fmtMin(sinceMin(p.arrivedAt))})`];
+  return <div className="presence" style={{ borderColor: color + '55', background: color + '0F', color }}>
+    <Icon size={14} style={{ flexShrink: 0 }} /><span>{text}{p.distanceM != null ? ` · ${Math.round(p.distanceM)} m` : ''}</span>{p.offline && <WifiOff size={13} style={{ marginLeft: 'auto', flexShrink: 0 }} aria-label="Sent later (no internet)" />}
+  </div>;
+}
+
+const LABEL: Record<string, string> = { ARRIVED: 'Reached office', VERIFYING: 'Verifying', LEFT: 'Left office', WORKING: 'Working', BREAK: 'On break', OUT: 'Checked out', NOT_IN: 'Not checked in', LEAVE: 'On leave', HOLIDAY: 'Holiday', ABSENT: 'Absent' };
 
 export default function Tracking() {
   const [view, setView] = useState<'today' | 'week'>('today');
@@ -40,7 +59,7 @@ function Today() {
   const deps = useMemo(() => [...new Map((rows || []).filter(e => e.department).map(e => [e.department.id, e.department.name])).entries()], [rows]);
   const count = (s: string[]) => rows?.filter(e => s.includes(stateOf(e))).length ?? 0;
   const late = rows?.filter(e => e.record?.lateMinutes > 0).length ?? 0;
-  const groups: [string, string, string[] | null][] = [['all', 'All employees', null], ['in', 'Working now', ['WORKING', 'BREAK']], ['late', 'Late today', null], ['out', 'Checked out', ['OUT']], ['none', 'Not checked in', ['NOT_IN', 'ABSENT']]];
+  const groups: [string, string, string[] | null][] = [['all', 'All employees', null], ['arrived', 'At office, not checked in', ['ARRIVED', 'VERIFYING']], ['in', 'Working now', ['WORKING', 'BREAK']], ['late', 'Late today', null], ['out', 'Checked out', ['OUT']], ['none', 'Not checked in', ['NOT_IN', 'ABSENT', 'LEFT']]];
   const shown = (rows || []).filter(e => {
     if (q && !`${e.name} ${e.employeeCode}`.toLowerCase().includes(q.toLowerCase())) return false;
     if (dep && e.department?.id !== dep) return false;
@@ -67,7 +86,8 @@ function EmpCard({ e, onClick }: { e: any; onClick: () => void }) {
   return (
     <div className="emp-card" style={{ borderTopColor: color }} onClick={onClick}>
       <div className="row"><Avatar name={e.name} src={e.photoUrl} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div><div className="small muted">{e.employeeCode}{e.department ? ` · ${e.department.name}` : ''}</div></div>
-        <span className="badge" style={{ background: color + '1A', color: st === 'NOT_IN' ? 'var(--muted)' : color }}>{(st === 'WORKING' || st === 'BREAK') && <span className="pulse" style={{ background: color, marginRight: 2 }} />}{LABEL[st] || st}</span></div>
+        <span className="badge" style={{ background: color + '1A', color: st === 'NOT_IN' ? 'var(--muted)' : color }}>{['WORKING', 'BREAK', 'ARRIVED', 'VERIFYING'].includes(st) && <span className="pulse" style={{ background: color, marginRight: 2 }} />}{LABEL[st] || st}</span></div>
+      <PresenceLine e={e} />
       <div className="times"><div><span>Check-in</span><b>{fmtTime(r?.checkIn)}</b></div><div><span>Check-out</span><b>{fmtTime(r?.checkOut)}</b></div><div><span>Worked</span><b>{fmtMin(worked)}</b></div></div>
       <div><div className="bar"><i style={{ width: `${pct}%`, background: pct >= 100 ? 'var(--primary-dark)' : color === COL.NOT_IN ? 'var(--border)' : color }} /></div>
         <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 4 }}><span>{pct}% of {fmtMin(target)}</span>{r?.lateMinutes > 0 ? <span style={{ color: '#9A6516' }}>Late {r.lateMinutes}m</span> : <span>{e.shift ? `${e.shift.startTime}–${e.shift.endTime}` : 'No shift'}</span>}</div></div>
@@ -80,9 +100,10 @@ function Detail({ e, onClose }: { e: any; onClose: () => void }) {
   return <Modal title={e.name} onClose={onClose}>
     <div className="row" style={{ marginBottom: 12 }}><Avatar name={e.name} src={e.photoUrl} /><div><div style={{ fontWeight: 600 }}>{e.employeeCode} · {e.designation || 'Employee'}</div><div className="small muted row" style={{ gap: 10 }}><span className="row" style={{ gap: 3 }}><MapPin size={12} />{e.office || 'No office'}</span><span className="row" style={{ gap: 3 }}><Clock size={12} />{e.shift ? `${e.shift.startTime}–${e.shift.endTime}` : 'No shift'}</span></div></div></div>
     <div className="grid g3" style={{ marginBottom: 14 }}>{[['Check-in', fmtTime(r?.checkIn)], ['Check-out', fmtTime(r?.checkOut)], ['Worked', fmtMin(liveMin(r))], ['Break', fmtMin(r?.breakMinutes)], ['Late', r?.lateMinutes ? `${r.lateMinutes} min` : '–'], ['Status', LABEL[stateOf(e)] || stateOf(e)]].map(([l, v]) => <div key={l} className="card" style={{ padding: 10 }}><div className="small muted">{l}</div><b>{v}</b></div>)}</div>
+    <div style={{ marginBottom: 12 }}><PresenceLine e={e} /></div>
     <h3 style={{ marginBottom: 8 }}>Today's timeline</h3>
     {evs.length ? <div className="timeline">{evs.map((v: any) => <div key={v.id} className="t"><div className="row" style={{ justifyContent: 'space-between' }}><b className="small">{v.type.replace('_', ' ').toLowerCase().replace(/^\w/, (c: string) => c.toUpperCase())}</b><span className="small">{fmtTime(v.at)}</span></div>
-      <div className="row small muted" style={{ gap: 8 }}><Badge v={v.verify} />{v.method && <span className="badge">{({ biometric: 'Fingerprint/Face', selfie: 'Selfie', manual: 'Manual' } as any)[v.method]}</span>}{v.distanceM != null && <span>{Math.round(v.distanceM)} m from office</span>}</div>
+      <div className="row small muted" style={{ gap: 8 }}><Badge v={v.verify} />{v.method && <span className="badge">{({ biometric: 'Fingerprint/Face', selfie: 'Selfie', manual: 'Manual' } as any)[v.method]}</span>}{v.distanceM != null && <span>{Math.round(v.distanceM)} m from office</span>}{v.offline && <span className="badge row" style={{ gap: 3 }} title="Recorded without internet and sent when the phone came back online"><WifiOff size={11} />Offline · synced {fmtTime(v.receivedAt)}</span>}</div>
       {v.photo && !v.photo.deleted && <img src={photoUrl(v.photo.id)} alt="" style={{ width: 120, height: 120, objectFit: 'cover', borderRadius: 6, marginTop: 6, border: '1px solid var(--border)' }} />}</div>)}</div>
       : <Empty text="No activity today" />}
     <a className="btn" style={{ marginTop: 14 }} href={`/calendar?employee=${e.id}`}>Open full calendar</a>
