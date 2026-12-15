@@ -135,3 +135,4 @@ tr:last-child td{border-bottom:none}tbody tr:hover{background:#FBFCFB}
 .leaflet-container{font:inherit}
 .lop{color:var(--danger);font-weight:500}
 .chips{display:flex;flex-wrap:wrap;gap:4px}.chip{padding:1px 6px;border-radius:4px;background:var(--bg);font-size:12px}.chip.lop{background:#FDECEC}
+.stat.warn .i{background:#FEF3C7;color:#B45309}.stat.bad .i{background:#FEE2E2;color:var(--danger)}

@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Plus, Search, KeyRound, Pencil, Copy, Eye, Trash2 } from 'lucide-react';
+import { Plus, Search, KeyRound, Pencil, Copy, Eye, Trash2, LayoutDashboard } from 'lucide-react';
 import { api, fmtDate, fmtMin, fmtTime } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Avatar, Badge, Field, Modal, SkeletonRows, Empty, useToast } from '@/components/ui';
@@ -48,10 +48,10 @@ export default function Employees() {
     <div className="table-wrap"><table>
       <thead><tr><th>Employee</th><th>ID</th><th>Department</th><th>Designation</th><th>Office</th><th>Shift</th><th title="Leave left this month / this year, of the yearly total">Leave left</th><th>Device</th><th>Status</th><th></th></tr></thead>
       <tbody>{loading && !data ? <SkeletonRows cols={10} /> : data?.length ? data.map(e => (
-        <tr key={e.id}><td><div className="row"><Avatar name={e.name} src={e.photoUrl} /><div><div style={{ fontWeight: 500 }}>{e.name}</div><div className="small muted">{e.email || e.phone || ''}</div></div></div></td>
+        <tr key={e.id}><td><div className="row"><Avatar name={e.name} src={e.photoUrl} /><div><a href={`/employees/${e.id}`} style={{ fontWeight: 500, color: "inherit", display: "block" }}>{e.name}</a><div className="small muted">{e.email || e.phone || ''}</div></div></div></td>
           <td>{e.employeeCode}</td><td>{e.department?.name || '–'}</td><td>{e.designation || '–'}</td><td>{e.office?.name || '–'}</td><td>{e.shift?.name || '–'}</td><td>{balOf(e.id) ? <span title={`Used ${n2(balOf(e.id).used)} of ${n2(balOf(e.id).entitled)} this year${balOf(e.id).custom ? ' (custom policy)' : ''}`}><b>{n2(balOf(e.id).remainingThisMonth)}</b> <span className="small muted">month</span> · <b>{n2(balOf(e.id).remainingYear)}</b><span className="small muted">/{n2(balOf(e.id).entitled)} year</span></span> : <span className="muted">–</span>}</td><td>{e.devices?.[0] ? <span className="row" style={{ gap: 5 }} title={`Logged in since ${new Date(e.devices[0].lastSeen).toLocaleString('en-IN')}`}><DeviceIcon platform={e.devices[0].platform} />{deviceName(e.devices[0])}</span> : <span className="muted">Not logged in</span>}</td>
           <td><Badge v={e.active ? 'PRESENT' : 'ABSENT'} label={e.active ? 'Active' : 'Inactive'} /></td>
-          <td><div className="row" style={{ gap: 2 }}><button className="icon-btn" title="View" onClick={() => setView(e)}><Eye size={15} /></button><button className="icon-btn" title="Edit" onClick={() => setEdit(e)}><Pencil size={15} /></button><button className="icon-btn" title="Reset password" onClick={() => reset(e)}><KeyRound size={15} /></button><button className="icon-btn" title="Delete" style={{ color: 'var(--danger)' }} onClick={() => del(e)}><Trash2 size={15} /></button></div></td></tr>
+          <td><div className="row" style={{ gap: 2 }}><button className="icon-btn" title="View" onClick={() => setView(e)}><Eye size={15} /></button><a className="icon-btn" title="Full dashboard" href={`/employees/${e.id}`}><LayoutDashboard size={15} /></a><button className="icon-btn" title="Edit" onClick={() => setEdit(e)}><Pencil size={15} /></button><button className="icon-btn" title="Reset password" onClick={() => reset(e)}><KeyRound size={15} /></button><button className="icon-btn" title="Delete" style={{ color: 'var(--danger)' }} onClick={() => del(e)}><Trash2 size={15} /></button></div></td></tr>
       )) : <tr><td colSpan={10}><Empty text="No employees yet. Add your first employee." /></td></tr>}</tbody>
     </table></div>
 
