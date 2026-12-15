@@ -7,6 +7,8 @@ import { api, fmtDT, getToken, setToken } from '@/lib/api';
 import { LiveProvider } from '@/lib/live';
 import { ToastProvider, useToast } from '@/components/ui';
 
+/** Menu item → permission section (undefined = every admin; Account Management shows "My logins" to everyone). */
+const SECTION_OF: Record<string, string> = { '/employees': 'employees', '/live': 'attendance', '/records': 'attendance', '/calendar': 'attendance', '/leave': 'leave', '/visits': 'visits', '/shifts': 'shifts', '/offices': 'offices', '/reports': 'reports', '/devices': 'devices', '/settings': 'settings' };
 const NAV = [
   ['/overview', 'Overview', LayoutDashboard], ['/employees', 'Employees', Users], ['/live', 'Live Attendance', Radio],
   ['/records', 'Attendance Records', ClipboardList], ['/calendar', 'Attendance Calendar', CalendarDays], ['/leave', 'Leave Management', Plane], ['/visits', 'Client Visits', Briefcase],
@@ -21,7 +23,17 @@ function Shell({ children }: { children: React.ReactNode }) {
   const [bell, setBell] = useState(false); const [items, setItems] = useState<any[]>([]);
   const ddRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { if (!getToken()) router.replace('/login'); else { setAdmin(JSON.parse(localStorage.getItem('rva_admin') || 'null')); refreshCount(); } }, []);
+  useEffect(() => {
+    if (!getToken()) return void router.replace('/login');
+    setAdmin(JSON.parse(localStorage.getItem('rva_admin') || 'null')); refreshCount();
+    api('/auth/me').then(m => { setAdmin(m); localStorage.setItem('rva_admin', JSON.stringify(m)); }).catch(() => {});
+  }, []);
+  const can = (href: string) => {
+    if (!admin) return true;
+    if (admin.role === 'SUPER_ADMIN' || admin.perms == null) return true;
+    const sec = SECTION_OF[href]; if (sec === undefined) return true;
+    return admin.perms.includes(`${sec}:view`) || admin.perms.includes(`${sec}:edit`);
+  };
   useEffect(() => setOpen(false), [path]);
   useEffect(() => { const h = () => refreshCount(); window.addEventListener('rva-devices', h); return () => window.removeEventListener('rva-devices', h); }, []);
   useEffect(() => { const h = (e: MouseEvent) => { if (ddRef.current && !ddRef.current.contains(e.target as Node)) setBell(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, []);
@@ -35,10 +47,10 @@ function Shell({ children }: { children: React.ReactNode }) {
         <aside className={`sidebar${collapsed ? ' collapsed' : ''}${open ? ' open' : ''}`}>
           <div className="brand"><img src="/icon.png" alt="" className="logo" /><span className="lbl">RarevoAtt</span></div>
           <nav className="nav">
-            {NAV.map(([href, label, Icon]) => <Link key={href} href={href} className={path.startsWith(href) ? 'active' : ''} title={label}><Icon size={17} /><span className="lbl">{label}</span>{href === '/devices' && devReq > 0 && <span className="nav-count">{devReq}</span>}{counts[href] > 0 && <span className="nav-count">{counts[href]}</span>}</Link>)}
+            {NAV.filter(([href]) => can(href as string)).map(([href, label, Icon]) => <Link key={href} href={href} className={path.startsWith(href) ? 'active' : ''} title={label}><Icon size={17} /><span className="lbl">{label}</span>{href === '/devices' && devReq > 0 && <span className="nav-count">{devReq}</span>}{counts[href] > 0 && <span className="nav-count">{counts[href]}</span>}</Link>)}
           </nav>
           <div className="nav" style={{ flex: 'none', borderTop: '1px solid var(--border)' }}>
-            <a href="#" onClick={() => { setToken(null); router.replace('/login'); }}><LogOut size={17} /><span className="lbl">Sign out</span></a>
+            <a href="#" onClick={async () => { await api('/auth/logout', { method: 'POST', json: {} }).catch(() => {}); setToken(null); router.replace('/login'); }}><LogOut size={17} /><span className="lbl">Sign out</span></a>
           </div>
         </aside>
         <div className={`backdrop${open ? ' show' : ''}`} onClick={() => setOpen(false)} />
@@ -58,7 +70,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                 <Link href="/notifications" className="small" style={{ display: 'block', padding: 10, textAlign: 'center', color: 'var(--primary)' }} onClick={() => setBell(false)}>View all</Link>
               </div>}
             </div>
-            <div className="row" style={{ marginLeft: 6 }}><div className="avatar">{(admin?.name || 'A')[0]}</div><div className="lbl" style={{ lineHeight: 1.2 }}><div style={{ fontWeight: 500 }}>{admin?.name}</div><div className="small muted">{admin?.role?.replace('_', ' ')}</div></div></div>
+            <div className="row" style={{ marginLeft: 6 }}><div className="avatar">{(admin?.name || 'A')[0]}</div><div className="lbl" style={{ lineHeight: 1.2 }}><div style={{ fontWeight: 500 }}>{admin?.name}</div><div className="small muted">{admin?.roleName || admin?.role?.replace('_', ' ')}</div></div></div>
           </header>
           <main className="content">{children}</main>
         </div>
