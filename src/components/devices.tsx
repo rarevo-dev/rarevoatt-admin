@@ -23,8 +23,8 @@ export const ACTION: Record<string, [string, string]> = {
   NEW_DEVICE: ['First login on new device', '#2F7FC1'],
   LOGIN: ['Logged in', '#16845B'],
   LOGOUT: ['Logged out', '#77817A'],
-  BLOCKED: ['Blocked: other device logged in', '#DC5555'],
-  LOGOUT_REQUEST: ['Asked admin to log out other device', '#C0782B'],
+  BLOCKED: ['Login blocked', '#DC5555'],
+  LOGOUT_REQUEST: ['Sent login request to admin', '#C0782B'],
   ADMIN_LOGOUT: ['Logged out by admin', '#7A5AF8'],
 };
 export const ActionBadge = ({ a }: { a: string }) => { const [l, c] = ACTION[a] || [a, '#77817A']; return <span className="badge" style={{ background: c + '1A', color: c }}>{l}</span>; };
@@ -50,13 +50,13 @@ export function LogoutButton({ employee, onDone, small }: { employee: { id: stri
 export function RequestActions({ r, onDone }: { r: any; onDone: () => void }) {
   const toast = useToast(); const [mode, setMode] = useState<'APPROVED' | 'REJECTED' | null>(null); const [note, setNote] = useState('');
   async function go() {
-    try { await api(`/device-requests/${r.id}`, { method: 'PATCH', json: { status: mode, note: note || undefined } }); toast(mode === 'APPROVED' ? 'Approved. The other device is logged out.' : 'Request rejected'); setMode(null); onDone(); }
+    try { await api(`/device-requests/${r.id}`, { method: 'PATCH', json: { status: mode, note: note || undefined } }); toast(mode === 'APPROVED' ? (r.kind === 'RELOGIN' ? 'Approved. They can log in on that device now.' : 'Approved. The other device is logged out.') : 'Request rejected'); setMode(null); onDone(); }
     catch (e: any) { toast(e.message, true); }
   }
   return <>
     <div className="row" style={{ gap: 6 }}><button className="btn sm primary" onClick={() => setMode('APPROVED')}><Check size={14} />Approve</button><button className="btn sm" onClick={() => setMode('REJECTED')}><X size={14} />Reject</button></div>
-    {mode && <Modal title={mode === 'APPROVED' ? 'Approve device change' : 'Reject request'} onClose={() => setMode(null)} footer={<><button className="btn" onClick={() => setMode(null)}>Cancel</button><button className="btn primary" onClick={go}>{mode === 'APPROVED' ? 'Approve & log out other device' : 'Reject'}</button></>}>
-      <p style={{ marginBottom: 10 }}>{mode === 'APPROVED' ? <>This logs <b>{r.employee?.name}</b> out of {r.employee?.devices?.[0] ? <b>{deviceName(r.employee.devices[0])}</b> : 'their current device'} so they can log in on <b>{r.model}</b>.</> : <>{r.employee?.name} stays logged in on their current device.</>}</p>
+    {mode && <Modal title={mode === 'APPROVED' ? (r.kind === 'RELOGIN' ? 'Approve login' : 'Approve device change') : 'Reject request'} onClose={() => setMode(null)} footer={<><button className="btn" onClick={() => setMode(null)}>Cancel</button><button className="btn primary" onClick={go}>{mode === 'APPROVED' ? (r.kind === 'RELOGIN' ? 'Approve login' : 'Approve & log out other device') : 'Reject'}</button></>}>
+      <p style={{ marginBottom: 10 }}>{mode === 'APPROVED' && r.kind === 'RELOGIN' ? <><b>{r.employee?.name}</b> logged out earlier and wants to log in again on <b>{r.model}</b>. Approving allows one login on that device.</> : mode === 'APPROVED' ? <>This logs <b>{r.employee?.name}</b> out of {r.employee?.devices?.[0] ? <b>{deviceName(r.employee.devices[0])}</b> : 'their current device'} so they can log in on <b>{r.model}</b>.</> : <>{r.employee?.name} stays logged in on their current device.</>}</p>
       <textarea className="input" rows={3} placeholder="Note (optional)" value={note} onChange={e => setNote(e.target.value)} />
     </Modal>}
   </>;
@@ -95,12 +95,12 @@ export function DevicesPage() {
   const reload = () => { reqs.reload(); act.reload(); ev.reload(); window.dispatchEvent(new Event('rva-devices')); };
   const match = (e: any) => !q || `${e.name} ${e.employeeCode}`.toLowerCase().includes(q.toLowerCase());
   return <>
-    <div className="page-head"><div><h1>Devices & Logins</h1><div className="muted small">Each Employee ID can be logged in on one device at a time.</div></div>
+    <div className="page-head"><div><h1>Devices & Logins</h1><div className="muted small">Each Employee ID can be logged in on one device at a time (app or web app). After a logout, logging in again needs your approval.</div></div>
       <input className="input" style={{ width: 240 }} placeholder="Search employee" value={q} onChange={e => setQ(e.target.value)} /></div>
 
-    <div className="card" style={{ marginBottom: 14 }}><div className="card-head"><h2>Device change requests {reqs.data?.length ? <span className="badge b-PENDING">{reqs.data.length} waiting</span> : null}</h2></div>
-      {reqs.loading && !reqs.data ? <div className="sk" /> : reqs.data?.length ? <div className="table-wrap"><table><thead><tr><th>Employee</th><th>Logged in on</th><th>Wants to use</th><th>Requested</th><th>Where</th><th>Note</th><th></th></tr></thead>
-        <tbody>{reqs.data.filter(r => match(r.employee)).map(r => <tr key={r.id}><td><b>{r.employee.name}</b><div className="small muted">{r.employee.employeeCode}</div></td><td>{r.employee.devices?.[0] ? deviceName(r.employee.devices[0]) : <span className="muted">No device</span>}</td><td><span className="row" style={{ gap: 5 }}><DeviceIcon platform={r.platform} />{r.model}</span></td><td>{fmtDT(r.createdAt)}</td><td><Loc lat={r.latitude} lng={r.longitude} /></td><td style={{ whiteSpace: 'normal', maxWidth: 260 }}>{r.note || '–'}</td><td><RequestActions r={r} onDone={reload} /></td></tr>)}</tbody></table></div>
+    <div className="card" style={{ marginBottom: 14 }}><div className="card-head"><h2>Login & device requests {reqs.data?.length ? <span className="badge b-PENDING">{reqs.data.length} waiting</span> : null}</h2></div>
+      {reqs.loading && !reqs.data ? <div className="sk" /> : reqs.data?.length ? <div className="table-wrap"><table><thead><tr><th>Employee</th><th>Request</th><th>Logged in on</th><th>Wants to use</th><th>Requested</th><th>Where</th><th>Note</th><th></th></tr></thead>
+        <tbody>{reqs.data.filter(r => match(r.employee)).map(r => <tr key={r.id}><td><b>{r.employee.name}</b><div className="small muted">{r.employee.employeeCode}</div></td><td><span className={`badge b-${r.kind === 'RELOGIN' ? 'LATE' : 'PENDING'}`}>{r.kind === 'RELOGIN' ? 'Login again' : 'Change device'}</span></td><td>{r.employee.devices?.[0] ? deviceName(r.employee.devices[0]) : <span className="muted">No device</span>}</td><td><span className="row" style={{ gap: 5 }}><DeviceIcon platform={r.platform} />{r.model}</span></td><td>{fmtDT(r.createdAt)}</td><td><Loc lat={r.latitude} lng={r.longitude} /></td><td style={{ whiteSpace: 'normal', maxWidth: 260 }}>{r.note || '–'}</td><td><RequestActions r={r} onDone={reload} /></td></tr>)}</tbody></table></div>
         : <Empty text="No requests waiting" />}
     </div>
 

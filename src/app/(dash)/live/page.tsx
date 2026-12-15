@@ -14,8 +14,9 @@ function stateOf(e: any): string {
   const r = e.record, p = e.presence;
   if (!r?.checkIn && p && ['ARRIVED', 'VERIFYING', 'LEFT'].includes(p.stage)) return p.stage;
   if (!r) return 'NOT_IN';
-  if (r.checkIn && !r.checkOut) return r.events?.at(-1)?.type === 'BREAK_START' ? 'BREAK' : 'WORKING';
-  if (r.checkOut) return 'OUT';
+  const lastBreak = r.events?.filter((x: any) => x.type === 'BREAK_START' || x.type === 'BREAK_END').at(-1);
+  if (r.checkIn && !r.checkOut) return lastBreak?.type === 'BREAK_START' ? (lastBreak.method === 'visit' ? 'VISIT' : lastBreak.source === 'geofence' ? 'AWAY' : 'BREAK') : 'WORKING';
+  if (r.checkOut) return r.events?.filter((x: any) => x.type === 'EXTRA_IN' || x.type === 'EXTRA_OUT').at(-1)?.type === 'EXTRA_IN' ? 'EXTRA' : 'OUT';
   return r.status;
 }
 const sinceMin = (d?: string) => (d ? Math.max(0, Math.round((Date.now() - +new Date(d)) / 60000)) : 0);
@@ -36,7 +37,7 @@ function PresenceLine({ e }: { e: any }) {
   </div>;
 }
 
-const LABEL: Record<string, string> = { ARRIVED: 'Reached office', VERIFYING: 'Verifying', LEFT: 'Left office', WORKING: 'Working', BREAK: 'On break', OUT: 'Checked out', NOT_IN: 'Not checked in', LEAVE: 'On leave', HOLIDAY: 'Holiday', ABSENT: 'Absent' };
+const LABEL: Record<string, string> = { ARRIVED: 'Reached office', VERIFYING: 'Verifying', LEFT: 'Left office', WORKING: 'Working', BREAK: 'On break', AWAY: 'Left office (break)', VISIT: 'On client visit', EXTRA: 'Extra hours', OUT: 'Checked out', NOT_IN: 'Not checked in', LEAVE: 'On leave', HOLIDAY: 'Holiday', ABSENT: 'Absent' };
 
 export default function Tracking() {
   const [view, setView] = useState<'today' | 'week'>('today');
@@ -59,7 +60,7 @@ function Today() {
   const deps = useMemo(() => [...new Map((rows || []).filter(e => e.department).map(e => [e.department.id, e.department.name])).entries()], [rows]);
   const count = (s: string[]) => rows?.filter(e => s.includes(stateOf(e))).length ?? 0;
   const late = rows?.filter(e => e.record?.lateMinutes > 0).length ?? 0;
-  const groups: [string, string, string[] | null][] = [['all', 'All employees', null], ['arrived', 'At office, not checked in', ['ARRIVED', 'VERIFYING']], ['in', 'Working now', ['WORKING', 'BREAK']], ['late', 'Late today', null], ['out', 'Checked out', ['OUT']], ['none', 'Not checked in', ['NOT_IN', 'ABSENT', 'LEFT']]];
+  const groups: [string, string, string[] | null][] = [['all', 'All employees', null], ['arrived', 'At office, not checked in', ['ARRIVED', 'VERIFYING']], ['in', 'Working now', ['WORKING', 'BREAK', 'AWAY', 'VISIT', 'EXTRA']], ['late', 'Late today', null], ['out', 'Checked out', ['OUT']], ['none', 'Not checked in', ['NOT_IN', 'ABSENT', 'LEFT']]];
   const shown = (rows || []).filter(e => {
     if (q && !`${e.name} ${e.employeeCode}`.toLowerCase().includes(q.toLowerCase())) return false;
     if (dep && e.department?.id !== dep) return false;
@@ -81,12 +82,12 @@ function Today() {
 
 function EmpCard({ e, onClick }: { e: any; onClick: () => void }) {
   const st = stateOf(e), r = e.record, worked = liveMin(r), target = e.shift?.minWorkMinutes || 480;
-  const color = st === 'BREAK' ? '#E6A23C' : COL[st] || COL[r?.status] || COL.NOT_IN;
+  const color = st === 'BREAK' || st === 'AWAY' ? '#E6A23C' : st === 'VISIT' ? '#2F7FC1' : st === 'EXTRA' ? '#7A5AF8' : COL[st] || COL[r?.status] || COL.NOT_IN;
   const pct = Math.min(100, Math.round((worked / target) * 100));
   return (
     <div className="emp-card" style={{ borderTopColor: color }} onClick={onClick}>
       <div className="row"><Avatar name={e.name} src={e.photoUrl} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div><div className="small muted">{e.employeeCode}{e.department ? ` · ${e.department.name}` : ''}</div></div>
-        <span className="badge" style={{ background: color + '1A', color: st === 'NOT_IN' ? 'var(--muted)' : color }}>{['WORKING', 'BREAK', 'ARRIVED', 'VERIFYING'].includes(st) && <span className="pulse" style={{ background: color, marginRight: 2 }} />}{LABEL[st] || st}</span></div>
+        <span className="badge" style={{ background: color + '1A', color: st === 'NOT_IN' ? 'var(--muted)' : color }}>{['WORKING', 'BREAK', 'AWAY', 'VISIT', 'EXTRA', 'ARRIVED', 'VERIFYING'].includes(st) && <span className="pulse" style={{ background: color, marginRight: 2 }} />}{LABEL[st] || st}</span></div>
       <PresenceLine e={e} />
       <div className="times"><div><span>Check-in</span><b>{fmtTime(r?.checkIn)}</b></div><div><span>Check-out</span><b>{fmtTime(r?.checkOut)}</b></div><div><span>Worked</span><b>{fmtMin(worked)}</b></div></div>
       <div><div className="bar"><i style={{ width: `${pct}%`, background: pct >= 100 ? 'var(--primary-dark)' : color === COL.NOT_IN ? 'var(--border)' : color }} /></div>

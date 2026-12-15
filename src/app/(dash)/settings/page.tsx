@@ -8,10 +8,10 @@ import { Field, useToast } from '@/components/ui';
 export default function Settings() {
   const toast = useToast();
   const s = useApi<any>('/admin/settings'); const deps = useApi<any[]>('/departments'); const [dn, setDn] = useState(''); const rel = useApi<any[]>('/app/releases');
-  const [form, setForm] = useState<any>({ photoRetentionDays: 90, companyName: 'Rarevo', autoCheckoutAfterMinutes: 180 });
+  const [form, setForm] = useState<any>({ photoRetentionDays: 90, companyName: 'Rarevo', autoCheckoutAfterMinutes: 180, loginApprovalAfterLogout: true, extraHoursEnabled: true, absentUsesLeave: true, locationGapMinutes: 30 });
   useEffect(() => { if (s.data) setForm((f: any) => ({ ...f, ...s.data })); }, [s.data]);
   const [r, setR] = useState<any>({ platform: 'ANDROID', mandatory: false }); const [file, setFile] = useState<File | null>(null); const [busy, setBusy] = useState(false);
-  async function save() { try { await api('/admin/settings', { method: 'PUT', json: { ...form, photoRetentionDays: +form.photoRetentionDays, autoCheckoutAfterMinutes: +form.autoCheckoutAfterMinutes } }); toast('Settings saved'); } catch (e: any) { toast(e.message, true); } }
+  async function save() { try { await api('/admin/settings', { method: 'PUT', json: { ...form, photoRetentionDays: +form.photoRetentionDays, autoCheckoutAfterMinutes: +form.autoCheckoutAfterMinutes, locationGapMinutes: +form.locationGapMinutes } }); toast('Settings saved'); } catch (e: any) { toast(e.message, true); } }
   async function upload() {
     const fd = new FormData(); Object.entries(r).forEach(([k, v]) => fd.append(k, String(v))); if (file) fd.append('file', file);
     setBusy(true); try { await api('/admin/releases', { method: 'POST', body: fd }); toast('Release published'); rel.reload(); setFile(null); } catch (e: any) { toast(e.message, true); } finally { setBusy(false); }
@@ -26,6 +26,15 @@ export default function Settings() {
           <p className="small muted full">Expired selfies are deleted automatically every night. Attendance records are kept.</p>
           <Field label="Close forgotten check-outs after shift end (minutes)"><input className="input" type="number" min={0} value={form.autoCheckoutAfterMinutes} onChange={e => setForm({ ...form, autoCheckoutAfterMinutes: e.target.value })} /></Field>
           <p className="small muted full">Employees leaving the office after their shift are checked out by the app at that moment. If the phone never reports leaving, the day is closed at the shift end once this much time has passed.</p>
+          <h3 className="full" style={{ marginTop: 8 }}>Logins</h3>
+          <label className="row small full"><input type="checkbox" checked={form.loginApprovalAfterLogout !== false} onChange={e => setForm({ ...form, loginApprovalAfterLogout: e.target.checked })} />After logging out, an employee needs your approval to log in again (Devices & Logins)</label>
+          <h3 className="full" style={{ marginTop: 8 }}>Office area tracking</h3>
+          <p className="small muted full">Leaving the office area during the shift starts a break automatically (or client visit time); coming back ends it. Leaving after the shift checks out.</p>
+          <label className="row small full"><input type="checkbox" checked={form.extraHoursEnabled !== false} onChange={e => setForm({ ...form, extraHoursEnabled: e.target.checked })} />Coming back to the office after check-out (after the shift) counts as extra hours</label>
+          <Field label="Alert when the web app sends no location for (minutes, 0 = off)"><input className="input" type="number" min={0} value={form.locationGapMinutes} onChange={e => setForm({ ...form, locationGapMinutes: e.target.value })} /></Field>
+          <p className="small muted full">iPhone web app: browsers stop sending location when the app is closed or the phone is locked. You get an alert so you know leaving could not be detected.</p>
+          <h3 className="full" style={{ marginTop: 8 }}>Leave</h3>
+          <label className="row small full"><input type="checkbox" checked={form.absentUsesLeave !== false} onChange={e => setForm({ ...form, absentUsesLeave: e.target.checked })} />Absent days use one leave when the month has one left; otherwise loss of pay</label>
           <div className="full"><button className="btn primary" onClick={save}>Save settings</button></div>
         </div></div>
       <div className="card"><div className="card-head"><h2>Departments</h2></div>

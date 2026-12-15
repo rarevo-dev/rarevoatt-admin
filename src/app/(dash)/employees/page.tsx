@@ -5,6 +5,7 @@ import { api, fmtDate, fmtMin, fmtTime } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Avatar, Badge, Field, Modal, SkeletonRows, Empty, useToast } from '@/components/ui';
 import { DeviceIcon, EmployeeDevices, deviceName } from '@/components/devices';
+import { LeaveOverview } from '@/components/leave';
 
 export default function Employees() {
   const toast = useToast();
@@ -82,9 +83,10 @@ function Profile({ emp, onClose }: { emp: any; onClose: () => void }) {
   return <Modal wide title={emp.name} onClose={onClose}>
     <div className="row" style={{ marginBottom: 14 }}><Avatar name={emp.name} src={emp.photoUrl} /><div><div style={{ fontWeight: 600 }}>{emp.employeeCode} · {emp.designation || 'Employee'}</div><div className="small muted">{emp.department?.name || 'No department'} · {emp.office?.name || 'No office'} · {emp.shift?.name || 'No shift'}</div></div></div>
     <h3 style={{ marginBottom: 8 }}>This month's attendance</h3>
-    <div className="table-wrap"><table><thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Worked</th><th>Late</th></tr></thead>
-      <tbody>{hist.loading ? <SkeletonRows cols={6} rows={4} /> : hist.data?.length ? hist.data.map(r => <tr key={r.id}><td>{fmtDate(r.date)}</td><td><Badge v={r.status} /></td><td>{fmtTime(r.checkIn)}</td><td>{fmtTime(r.checkOut)}</td><td>{fmtMin(r.workMinutes)}</td><td>{r.lateMinutes ? `${r.lateMinutes}m` : '–'}</td></tr>) : <tr><td colSpan={6}><Empty text="No records this month" /></td></tr>}</tbody></table></div>
+    <div className="table-wrap"><table><thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Worked</th><th>Break</th><th>Client visit</th><th>Extra hours</th><th>Late</th></tr></thead>
+      <tbody>{hist.loading ? <SkeletonRows cols={9} rows={4} /> : hist.data?.length ? hist.data.map(r => <tr key={r.id}><td>{fmtDate(r.date)}</td><td><Badge v={r.status} />{r.leaveDeduct === 'LOP' && <span className="small lop"> LOP</span>}{r.leaveDeduct === 'LEAVE' && <span className="small muted"> leave used</span>}</td><td>{fmtTime(r.checkIn)}</td><td>{fmtTime(r.checkOut)}</td><td>{fmtMin(r.workMinutes)}</td><td>{fmtMin(r.breakMinutes)}</td><td>{fmtMin(r.visitMinutes)}</td><td>{fmtMin(r.extraMinutes)}</td><td>{r.lateMinutes ? `${r.lateMinutes}m` : '–'}</td></tr>) : <tr><td colSpan={9}><Empty text="No records this month" /></td></tr>}</tbody></table></div>
     <a className="btn" style={{ marginTop: 10 }} href={`/calendar?employee=${emp.id}`}>Open calendar</a>
+    <div style={{ marginTop: 18 }}><LeaveOverview employeeId={emp.id} /></div>
     <div style={{ marginTop: 18 }}><EmployeeDevices employee={emp} /></div>
   </Modal>;
 }

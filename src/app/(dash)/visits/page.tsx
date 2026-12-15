@@ -1,0 +1,34 @@
+'use client';
+import { useState } from 'react';
+import { Check, X } from 'lucide-react';
+import { api, fmtDate, fmtTime } from '@/lib/api';
+import { useApi } from '@/lib/hooks';
+import { Badge, Empty, Modal, SkeletonRows, useToast } from '@/components/ui';
+
+const hours = (v: any) => { const m = Math.round((+new Date(v.toAt) - +new Date(v.fromAt)) / 60000); return `${Math.floor(m / 60)}h ${m % 60}m`; };
+
+export default function Visits() {
+  const toast = useToast();
+  const [status, setStatus] = useState('PENDING'); const [emp, setEmp] = useState('');
+  const list = useApi<any[]>(`/visits?status=${status}${emp ? `&employeeId=${emp}` : ''}`, [status, emp]); const emps = useApi<any[]>('/employees');
+  const [dec, setDec] = useState<any>(null);
+  async function decide() {
+    try { await api(`/visits/${dec.v.id}`, { method: 'PATCH', json: { status: dec.status, note: dec.note || undefined } }); toast(`Visit ${dec.status.toLowerCase()}`); setDec(null); list.reload(); window.dispatchEvent(new Event('rva-devices')); } catch (e: any) { toast(e.message, true); }
+  }
+  return (<>
+    <div className="page-head"><div><h1>Client Visits</h1><div className="muted small">Employees ask for hours away at a client during the shift. Approved hours count as work; time away without an approved visit counts as a break.</div></div></div>
+    <div className="filters"><select className="input" value={status} onChange={e => setStatus(e.target.value)}><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="">All</option></select>
+      <select className="input" value={emp} onChange={e => setEmp(e.target.value)}><option value="">All employees</option>{emps.data?.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
+    <div className="table-wrap"><table><thead><tr><th>Employee</th><th>Date</th><th>Hours</th><th>Client</th><th>Purpose</th><th>Status</th><th></th></tr></thead>
+      <tbody>{list.loading && !list.data ? <SkeletonRows cols={7} /> : list.data?.length ? list.data.map(v => <tr key={v.id}>
+        <td><b style={{ fontWeight: 500 }}>{v.employee.name}</b> <span className="muted small">{v.employee.employeeCode}</span></td><td>{fmtDate(v.date)}</td>
+        <td>{fmtTime(v.fromAt)} – {fmtTime(v.toAt)} <span className="muted small">({hours(v)})</span></td><td style={{ fontWeight: 500 }}>{v.client}</td>
+        <td style={{ whiteSpace: 'normal', maxWidth: 260 }}>{v.purpose || '–'}{v.adminNote && <div className="small muted">Note: {v.adminNote}</div>}</td><td><Badge v={v.status} /></td>
+        <td>{v.status === 'PENDING' && <div className="row" style={{ gap: 4 }}><button className="btn sm" onClick={() => setDec({ v, status: 'APPROVED' })}><Check size={13} />Approve</button><button className="btn sm danger" onClick={() => setDec({ v, status: 'REJECTED' })}><X size={13} />Reject</button></div>}</td></tr>)
+        : <tr><td colSpan={7}><Empty text="No client visits" /></td></tr>}</tbody></table></div>
+    {dec && <Modal title={dec.status === 'APPROVED' ? 'Approve client visit' : 'Reject client visit'} onClose={() => setDec(null)} footer={<><button className="btn" onClick={() => setDec(null)}>Cancel</button><button className={`btn ${dec.status === 'APPROVED' ? 'primary' : 'danger'}`} onClick={decide}>{dec.status === 'APPROVED' ? 'Approve' : 'Reject'}</button></>}>
+      <p style={{ marginBottom: 10 }}><b>{dec.v.employee.name}</b> at <b>{dec.v.client}</b>, {fmtDate(dec.v.date)} {fmtTime(dec.v.fromAt)}–{fmtTime(dec.v.toAt)}. {dec.status === 'APPROVED' ? 'Time away in these hours counts as work.' : 'Time away counts as a break.'}</p>
+      <textarea className="input" rows={3} placeholder="Note to the employee (optional)" value={dec.note || ''} onChange={e => setDec({ ...dec, note: e.target.value })} />
+    </Modal>}
+  </>);
+}
