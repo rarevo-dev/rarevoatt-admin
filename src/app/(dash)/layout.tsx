@@ -38,7 +38,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             {NAV.map(([href, label, Icon]) => <Link key={href} href={href} className={path.startsWith(href) ? 'active' : ''} title={label}><Icon size={17} /><span className="lbl">{label}</span>{href === '/devices' && devReq > 0 && <span className="nav-count">{devReq}</span>}{counts[href] > 0 && <span className="nav-count">{counts[href]}</span>}</Link>)}
           </nav>
           <div className="nav" style={{ flex: 'none', borderTop: '1px solid var(--border)' }}>
-            <a href="#" onClick={() => { setToken(null); router.replace('/login'); }}><LogOut size={17} /><span className="lbl">Sign out</span></a>
+            <a href="#" onClick={async () => { await api('/auth/logout', { method: 'POST' }).catch(() => undefined); setToken(null); router.replace('/login'); }}><LogOut size={17} /><span className="lbl">Sign out</span></a>
           </div>
         </aside>
         <div className={`backdrop${open ? ' show' : ''}`} onClick={() => setOpen(false)} />
