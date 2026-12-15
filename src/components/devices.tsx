@@ -30,17 +30,18 @@ export const ACTION: Record<string, [string, string]> = {
 export const ActionBadge = ({ a }: { a: string }) => { const [l, c] = ACTION[a] || [a, '#77817A']; return <span className="badge" style={{ background: c + '1A', color: c }}>{l}</span>; };
 
 /** Log out an employee's device, with an optional note sent to the employee. */
-export function LogoutButton({ employee, onDone, small }: { employee: { id: string; name: string }; onDone: () => void; small?: boolean }) {
+/** Without deviceRowId: logs out every device of the employee. With it: only that device. */
+export function LogoutButton({ employee, onDone, small, deviceRowId, deviceLabel }: { employee: { id: string; name: string }; onDone: () => void; small?: boolean; deviceRowId?: string; deviceLabel?: string }) {
   const toast = useToast(); const [open, setOpen] = useState(false); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
   async function go() {
     setBusy(true);
-    try { await api(`/employees/${employee.id}/devices/logout`, { method: 'POST', json: { note: note || undefined } }); toast(`${employee.name} logged out. They can log in on a new device now.`); setOpen(false); setNote(''); onDone(); }
+    try { await api(deviceRowId ? `/employees/${employee.id}/devices/${deviceRowId}/logout` : `/employees/${employee.id}/devices/logout`, { method: 'POST', json: { note: note || undefined } }); toast(deviceRowId ? `${employee.name} logged out of ${deviceLabel || 'that device'}.` : `${employee.name} logged out of all devices.`); setOpen(false); setNote(''); onDone(); }
     catch (e: any) { toast(e.message, true); } finally { setBusy(false); }
   }
   return <>
-    <button className={`btn${small ? ' sm' : ''} danger`} onClick={() => setOpen(true)}><LogOut size={14} />Log out device</button>
+    <button className={`btn${small ? ' sm' : ''} danger`} onClick={() => setOpen(true)}><LogOut size={14} />{deviceRowId ? 'Log out this device' : 'Log out all devices'}</button>
     {open && <Modal title={`Log out ${employee.name}`} onClose={() => setOpen(false)} footer={<><button className="btn" onClick={() => setOpen(false)}>Cancel</button><button className="btn primary" disabled={busy} onClick={go}>Log out</button></>}>
-      <p style={{ marginBottom: 10 }}>Their current device is signed out and they can log in on another device.</p>
+      <p style={{ marginBottom: 10 }}>{deviceRowId ? <>Only <b>{deviceLabel || 'this device'}</b> is signed out. The app there stops working at once.</> : 'Every device of this employee is signed out and they can log in on another device.'}</p>
       <textarea className="input" rows={3} placeholder="Note for the employee (optional)" value={note} onChange={e => setNote(e.target.value)} />
     </Modal>}
   </>;
@@ -69,11 +70,11 @@ export function EmployeeDevices({ employee }: { employee: { id: string; name: st
   const pending = data?.requests?.filter((r: any) => r.status === 'PENDING') || [];
   return <div>
     <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-      <h3>Device & logins</h3>{active && <LogoutButton small employee={employee} onDone={reload} />}
+      <h3>Device & logins</h3>{data?.devices?.filter((d: any) => d.active).length > 1 && <LogoutButton small employee={employee} onDone={reload} />}
     </div>
     {loading && !data ? <div className="sk" /> : <>
       <div className="card" style={{ padding: 10, marginBottom: 10 }}>
-        {active ? <div className="row" style={{ flexWrap: 'wrap' }}><DeviceIcon platform={active.platform} /><b>{deviceName(active)}</b><span className="badge b-PRESENT">Logged in</span>{active.faceIdSetUp && <span className="badge row" style={{ gap: 3 }}><Fingerprint size={11} />Face ID set up</span>}<span className="small muted">since {fmtDT(active.lastSeen)} · first used {fmtDT(active.firstSeen)}</span><Loc lat={active.firstLat} lng={active.firstLng} label="First login location" /><Loc lat={active.lastLat} lng={active.lastLng} label="Last location" /></div>
+        {active ? <div className="row" style={{ flexWrap: 'wrap' }}><DeviceIcon platform={active.platform} /><b>{deviceName(active)}</b><span className="badge b-PRESENT">Logged in</span>{active.faceIdSetUp && <span className="badge row" style={{ gap: 3 }}><Fingerprint size={11} />Face ID set up</span>}<span className="small muted">since {fmtDT(active.lastSeen)} · first used {fmtDT(active.firstSeen)}</span><Loc lat={active.firstLat} lng={active.firstLng} label="First login location" /><Loc lat={active.lastLat} lng={active.lastLng} label="Last location" /><span style={{ marginLeft: 'auto' }}><LogoutButton small employee={employee} deviceRowId={active.id} deviceLabel={deviceName(active)} onDone={reload} /></span></div>
           : <span className="muted">Not logged in on any device. They can log in on any phone.</span>}
       </div>
       {pending.map((r: any) => <div key={r.id} className="card" style={{ padding: 10, marginBottom: 10, borderColor: '#F0D9AE', background: '#FFFBF3' }}>
@@ -106,7 +107,7 @@ export function DevicesPage() {
 
     <div className="card" style={{ marginBottom: 14 }}><div className="card-head"><h2>Logged-in devices</h2><span className="muted small">{act.data?.length ?? 0} devices</span></div>
       <div className="table-wrap"><table><thead><tr><th>Employee</th><th>Device</th><th>App</th><th>Logged in since</th><th>First login location</th><th>Last location</th><th></th></tr></thead>
-        <tbody>{act.loading && !act.data ? <SkeletonRows cols={7} rows={3} /> : act.data?.filter(d => match(d.employee)).length ? act.data.filter(d => match(d.employee)).map(d => <tr key={d.id}><td><b>{d.employee.name}</b><div className="small muted">{d.employee.employeeCode}</div></td><td><span className="row" style={{ gap: 5 }}><DeviceIcon platform={d.platform} />{deviceName(d)}</span>{d.faceIdSetUp && <div className="small muted row" style={{ gap: 3 }}><Fingerprint size={11} />Face ID set up</div>}</td><td>{d.platform === 'WEB' ? 'Web app' : 'Android app'}{d.appVersion ? ` ${d.appVersion}` : ''}</td><td>{fmtDT(d.lastSeen)}</td><td><Loc lat={d.firstLat} lng={d.firstLng} /></td><td><Loc lat={d.lastLat} lng={d.lastLng} /></td><td><LogoutButton small employee={d.employee} onDone={reload} /></td></tr>)
+        <tbody>{act.loading && !act.data ? <SkeletonRows cols={7} rows={3} /> : act.data?.filter(d => match(d.employee)).length ? act.data.filter(d => match(d.employee)).map(d => <tr key={d.id}><td><b>{d.employee.name}</b><div className="small muted">{d.employee.employeeCode}</div></td><td><span className="row" style={{ gap: 5 }}><DeviceIcon platform={d.platform} />{deviceName(d)}</span>{d.faceIdSetUp && <div className="small muted row" style={{ gap: 3 }}><Fingerprint size={11} />Face ID set up</div>}</td><td>{d.platform === 'WEB' ? 'Web app' : 'Android app'}{d.appVersion ? ` ${d.appVersion}` : ''}</td><td>{fmtDT(d.lastSeen)}</td><td><Loc lat={d.firstLat} lng={d.firstLng} /></td><td><Loc lat={d.lastLat} lng={d.lastLng} /></td><td><LogoutButton small employee={d.employee} deviceRowId={d.id} deviceLabel={deviceName(d)} onDone={reload} /></td></tr>)
           : <tr><td colSpan={7}><Empty text="No one is logged in" /></td></tr>}</tbody></table></div>
     </div>
 

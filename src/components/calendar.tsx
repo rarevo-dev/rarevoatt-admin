@@ -49,7 +49,7 @@ export function AttendanceCalendar({ data, month, setMonth }: { data: any; month
           <div><Badge v={status(sel)} /></div>
           {[['Check-in', fmtTime(r?.checkIn)], ['Check-out', fmtTime(r?.checkOut)], ['Total working hours', fmtMin(r?.workMinutes)], ['Break', fmtMin(brk)], ['Late by', r?.lateMinutes ? `${r.lateMinutes} min` : '–']].map(([l, v]) => <div key={l} className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">{l}</span><b className="small">{v}</b></div>)}
           <div className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">Verification</span>{r?.verifyStatus ? <Badge v={r.verifyStatus} /> : <b className="small">–</b>}</div>
-          {hol[sel] && <div className="small">Holiday: {hol[sel].name}</div>}{leaveOn(sel) && <div className="small">Leave: {leaveOn(sel).leaveType.name}</div>}
+          {hol[sel] && <div className="small">Holiday: {hol[sel].name}</div>}{leaveOn(sel) && <div className="small">{leaveOn(sel).kind === 'WFH' ? 'Work from home' : `${leaveOn(sel).kind === 'EXTRA' ? 'Extra leave' : 'Leave'}: ${leaveOn(sel).leaveType?.name || 'Leave'}`}</div>}
           <div className="row" style={{ flexWrap: 'wrap' }}>{r?.events?.filter((e: any) => e.photo && !e.photo.deleted).map((e: any) => <img key={e.photo.id} src={photoUrl(e.photo.id)} alt="" style={{ width: 70, height: 70, objectFit: 'cover', borderRadius: 6 }} />)}</div>
         </div> : <div className="muted small">No attendance recorded</div>}
       </div>

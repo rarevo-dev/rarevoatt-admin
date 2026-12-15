@@ -5,13 +5,15 @@ import { api, fmtDate, fmtMin, fmtTime } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Avatar, Badge, Field, Modal, SkeletonRows, Empty, useToast } from '@/components/ui';
 import { DeviceIcon, EmployeeDevices, deviceName } from '@/components/devices';
-import { LeaveOverview } from '@/components/leave';
+import { LeaveOverview, n2 } from '@/components/leave';
 
 export default function Employees() {
   const toast = useToast();
   const [q, setQ] = useState({ search: '', departmentId: '', officeId: '', active: '', sort: 'createdAt:desc' });
   const qs = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as any).toString();
   const { data, loading, reload } = useApi<any[]>(`/employees?${qs}`, [qs]);
+  const bal = useApi<any[]>('/leave/balances');
+  const balOf = (id: string) => bal.data?.find(b => b.employeeId === id);
   const deps = useApi<any[]>('/departments'); const offices = useApi<any[]>('/offices'); const shifts = useApi<any[]>('/shifts');
   const [edit, setEdit] = useState<any>(null); const [creds, setCreds] = useState<any>(null); const [view, setView] = useState<any>(null);
   const [newDep, setNewDep] = useState('');
@@ -44,13 +46,13 @@ export default function Employees() {
       <select className="input" value={q.sort} onChange={e => setQ({ ...q, sort: e.target.value })}><option value="createdAt:desc">Newest</option><option value="name:asc">Name A–Z</option><option value="employeeCode:asc">Employee ID</option></select>
     </div>
     <div className="table-wrap"><table>
-      <thead><tr><th>Employee</th><th>ID</th><th>Department</th><th>Designation</th><th>Office</th><th>Shift</th><th>Device</th><th>Status</th><th></th></tr></thead>
-      <tbody>{loading && !data ? <SkeletonRows cols={9} /> : data?.length ? data.map(e => (
+      <thead><tr><th>Employee</th><th>ID</th><th>Department</th><th>Designation</th><th>Office</th><th>Shift</th><th title="Leave left this month / this year, of the yearly total">Leave left</th><th>Device</th><th>Status</th><th></th></tr></thead>
+      <tbody>{loading && !data ? <SkeletonRows cols={10} /> : data?.length ? data.map(e => (
         <tr key={e.id}><td><div className="row"><Avatar name={e.name} src={e.photoUrl} /><div><a href={`/employees/${e.id}`} style={{ fontWeight: 500, color: "inherit", display: "block" }}>{e.name}</a><div className="small muted">{e.email || e.phone || ''}</div></div></div></td>
-          <td>{e.employeeCode}</td><td>{e.department?.name || '–'}</td><td>{e.designation || '–'}</td><td>{e.office?.name || '–'}</td><td>{e.shift?.name || '–'}</td><td>{e.devices?.[0] ? <span className="row" style={{ gap: 5 }} title={`Logged in since ${new Date(e.devices[0].lastSeen).toLocaleString('en-IN')}`}><DeviceIcon platform={e.devices[0].platform} />{deviceName(e.devices[0])}</span> : <span className="muted">Not logged in</span>}</td>
+          <td>{e.employeeCode}</td><td>{e.department?.name || '–'}</td><td>{e.designation || '–'}</td><td>{e.office?.name || '–'}</td><td>{e.shift?.name || '–'}</td><td>{balOf(e.id) ? <span title={`Used ${n2(balOf(e.id).used)} of ${n2(balOf(e.id).entitled)} this year${balOf(e.id).custom ? ' (custom policy)' : ''}`}><b>{n2(balOf(e.id).remainingThisMonth)}</b> <span className="small muted">month</span> · <b>{n2(balOf(e.id).remainingYear)}</b><span className="small muted">/{n2(balOf(e.id).entitled)} year</span></span> : <span className="muted">–</span>}</td><td>{e.devices?.[0] ? <span className="row" style={{ gap: 5 }} title={`Logged in since ${new Date(e.devices[0].lastSeen).toLocaleString('en-IN')}`}><DeviceIcon platform={e.devices[0].platform} />{deviceName(e.devices[0])}</span> : <span className="muted">Not logged in</span>}</td>
           <td><Badge v={e.active ? 'PRESENT' : 'ABSENT'} label={e.active ? 'Active' : 'Inactive'} /></td>
           <td><div className="row" style={{ gap: 2 }}><button className="icon-btn" title="View" onClick={() => setView(e)}><Eye size={15} /></button><a className="icon-btn" title="Full dashboard" href={`/employees/${e.id}`}><LayoutDashboard size={15} /></a><button className="icon-btn" title="Edit" onClick={() => setEdit(e)}><Pencil size={15} /></button><button className="icon-btn" title="Reset password" onClick={() => reset(e)}><KeyRound size={15} /></button><button className="icon-btn" title="Delete" style={{ color: 'var(--danger)' }} onClick={() => del(e)}><Trash2 size={15} /></button></div></td></tr>
-      )) : <tr><td colSpan={9}><Empty text="No employees yet. Add your first employee." /></td></tr>}</tbody>
+      )) : <tr><td colSpan={10}><Empty text="No employees yet. Add your first employee." /></td></tr>}</tbody>
     </table></div>
 
     {edit && <Modal title={edit.id ? 'Edit employee' : 'Add employee'} onClose={() => setEdit(null)} footer={<><button className="btn" onClick={() => setEdit(null)}>Cancel</button><button className="btn primary" onClick={save} disabled={!edit.name}>{edit.id ? 'Save' : 'Create & generate login'}</button></>}>
@@ -86,7 +88,7 @@ function Profile({ emp, onClose }: { emp: any; onClose: () => void }) {
     <div className="table-wrap"><table><thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Worked</th><th>Break</th><th>Client visit</th><th>Extra hours</th><th>Late</th></tr></thead>
       <tbody>{hist.loading ? <SkeletonRows cols={9} rows={4} /> : hist.data?.length ? hist.data.map(r => <tr key={r.id}><td>{fmtDate(r.date)}</td><td><Badge v={r.status} />{r.leaveDeduct === 'LOP' && <span className="small lop"> LOP</span>}{r.leaveDeduct === 'LEAVE' && <span className="small muted"> leave used</span>}</td><td>{fmtTime(r.checkIn)}</td><td>{fmtTime(r.checkOut)}</td><td>{fmtMin(r.workMinutes)}</td><td>{fmtMin(r.breakMinutes)}</td><td>{fmtMin(r.visitMinutes)}</td><td>{fmtMin(r.extraMinutes)}</td><td>{r.lateMinutes ? `${r.lateMinutes}m` : '–'}</td></tr>) : <tr><td colSpan={9}><Empty text="No records this month" /></td></tr>}</tbody></table></div>
     <a className="btn" style={{ marginTop: 10 }} href={`/calendar?employee=${emp.id}`}>Open calendar</a>
-    <div style={{ marginTop: 18 }}><LeaveOverview employeeId={emp.id} /></div>
+    <div style={{ marginTop: 18 }}><LeaveOverview employee={emp} /></div>
     <div style={{ marginTop: 18 }}><EmployeeDevices employee={emp} /></div>
   </Modal>;
 }

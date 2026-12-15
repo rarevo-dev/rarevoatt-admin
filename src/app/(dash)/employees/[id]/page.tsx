@@ -50,7 +50,7 @@ export default function EmployeeDashboard() {
           <td style={{ color: t.lop ? 'var(--danger)' : undefined }}>{t.lop || '–'}</td></tr>) : <tr><td colSpan={5} className="muted">No leave types. Add them in Leave Management.</td></tr>}
       </tbody></table></div></div>}
 
-    <div className="card" style={{ marginTop: 14 }}><LeaveOverview employeeId={id} /></div>
+    <div className="card" style={{ marginTop: 14 }}><LeaveOverview employee={{ id, name: e?.name || '' }} /></div>
 
     <div className="card" style={{ marginTop: 14 }}><div className="card-head"><h2>Daily attendance · {period}</h2><a className="btn sm" href={`/calendar?employee=${id}`}>Open calendar</a></div>
       <div className="table-wrap"><table><thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Worked</th><th>Late</th><th>Overtime</th></tr></thead><tbody>
