@@ -1,13 +1,13 @@
 'use client';
 import { useEffect } from 'react';
-import { Users, UserCheck, UserX, AlarmClock, Activity, Plane } from 'lucide-react';
+import { Users, UserCheck, UserX, AlarmClock, Activity, Plane, Home } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
 import { useApi } from '@/lib/hooks';
 import { useLive } from '@/lib/live';
 import { fmtDT, fmtTime } from '@/lib/api';
 import { Avatar, Badge, Empty } from '@/components/ui';
 
-const CARDS = [['total', 'Total Employees', Users], ['present', 'Present Today', UserCheck], ['absent', 'Absent Today', UserX], ['late', 'Late Arrivals', AlarmClock], ['working', 'Currently Working', Activity], ['onLeave', 'On Leave', Plane]] as const;
+const CARDS = [['total', 'Total Employees', Users], ['present', 'Present Today', UserCheck], ['absent', 'Absent Today', UserX], ['late', 'Late Arrivals', AlarmClock], ['working', 'Currently Working', Activity], ['onLeave', 'On Leave', Plane], ['wfh', 'Work From Home', Home]] as const;
 const C = { present: '#16845B', late: '#E6A23C', absent: '#DC5555' };
 
 export default function Overview() {
@@ -36,7 +36,7 @@ export default function Overview() {
       <div className="card"><div className="card-head"><h2>Today</h2></div>
         <div style={{ fontSize: 28, fontWeight: 600, color: 'var(--primary)' }}>{rate}%</div><div className="muted small" style={{ marginBottom: 10 }}>attendance rate</div>
         <div style={{ height: 6, background: 'var(--bg)', borderRadius: 3, overflow: 'hidden' }}><div style={{ width: `${rate}%`, height: '100%', background: 'var(--primary)', transition: 'width .4s' }} /></div>
-        <div className="grid g2" style={{ marginTop: 12, gap: 6 }}>{[['Present', data?.cards.present], ['Late', data?.cards.late], ['Absent', data?.cards.absent], ['Leave', data?.cards.onLeave]].map(([l, v]) => <div key={l as string} className="small"><span className="muted">{l}: </span><b>{v ?? '–'}</b></div>)}</div>
+        <div className="grid g2" style={{ marginTop: 12, gap: 6 }}>{[['Present', data?.cards.present], ['Late', data?.cards.late], ['Absent', data?.cards.absent], ['Leave', data?.cards.onLeave], ['Work from home', data?.cards.wfh]].map(([l, v]) => <div key={l as string} className="small"><span className="muted">{l}: </span><b>{v ?? '–'}</b></div>)}</div>
       </div>
       <div className="card" style={{ gridColumn: 'span 2' }}><div className="card-head"><h2>Weekly attendance</h2></div>
         <ResponsiveContainer width="100%" height={180}><BarChart data={week} barGap={2}><CartesianGrid stroke="#EEF2EF" vertical={false} /><XAxis dataKey="day" tickLine={false} axisLine={false} fontSize={12} /><YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} width={28} /><Tooltip /><Legend iconSize={8} wrapperStyle={{ fontSize: 12 }} /><Bar dataKey="present" name="Present" fill={C.present} radius={[3, 3, 0, 0]} /><Bar dataKey="late" name="Late" fill={C.late} radius={[3, 3, 0, 0]} /><Bar dataKey="absent" name="Absent" fill={C.absent} radius={[3, 3, 0, 0]} /></BarChart></ResponsiveContainer>

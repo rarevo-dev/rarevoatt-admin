@@ -8,10 +8,10 @@ import { Field, useToast } from '@/components/ui';
 export default function Settings() {
   const toast = useToast();
   const s = useApi<any>('/admin/settings'); const deps = useApi<any[]>('/departments'); const [dn, setDn] = useState(''); const rel = useApi<any[]>('/app/releases');
-  const [form, setForm] = useState<any>({ photoRetentionDays: 90, companyName: 'Rarevo', autoCheckoutAfterMinutes: 180, loginApprovalAfterLogout: true, extraHoursEnabled: true, absentUsesLeave: true, locationGapMinutes: 30 });
-  useEffect(() => { if (s.data) setForm((f: any) => ({ ...f, ...s.data })); }, [s.data]);
+  const [form, setForm] = useState<any>({ photoRetentionDays: 90, companyName: 'Rarevo', autoCheckoutAfterMinutes: 180, loginApprovalAfterLogout: true, extraHoursEnabled: true, absentUsesLeave: true, locationGapMinutes: 30, wfhMonthlyLimit: '', wfhRequiresCheckIn: true, alertLongExit: true, alertManyExits: true });
+  useEffect(() => { if (s.data) setForm((f: any) => ({ ...f, ...s.data, wfhMonthlyLimit: s.data.wfhMonthlyLimit ?? '' })); }, [s.data]);
   const [r, setR] = useState<any>({ platform: 'ANDROID', mandatory: false }); const [file, setFile] = useState<File | null>(null); const [busy, setBusy] = useState(false);
-  async function save() { try { await api('/admin/settings', { method: 'PUT', json: { ...form, photoRetentionDays: +form.photoRetentionDays, autoCheckoutAfterMinutes: +form.autoCheckoutAfterMinutes, locationGapMinutes: +form.locationGapMinutes } }); toast('Settings saved'); } catch (e: any) { toast(e.message, true); } }
+  async function save() { try { await api('/admin/settings', { method: 'PUT', json: { ...form, photoRetentionDays: +form.photoRetentionDays, autoCheckoutAfterMinutes: +form.autoCheckoutAfterMinutes, locationGapMinutes: +form.locationGapMinutes, wfhMonthlyLimit: form.wfhMonthlyLimit === '' || form.wfhMonthlyLimit == null ? null : +form.wfhMonthlyLimit } }); toast('Settings saved'); } catch (e: any) { toast(e.message, true); } }
   async function upload() {
     const fd = new FormData(); Object.entries(r).forEach(([k, v]) => fd.append(k, String(v))); if (file) fd.append('file', file);
     setBusy(true); try { await api('/admin/releases', { method: 'POST', body: fd }); toast('Release published'); rel.reload(); setFile(null); } catch (e: any) { toast(e.message, true); } finally { setBusy(false); }
@@ -33,6 +33,14 @@ export default function Settings() {
           <label className="row small full"><input type="checkbox" checked={form.extraHoursEnabled !== false} onChange={e => setForm({ ...form, extraHoursEnabled: e.target.checked })} />Coming back to the office after check-out (after the shift) counts as extra hours</label>
           <Field label="Alert when the web app sends no location for (minutes, 0 = off)"><input className="input" type="number" min={0} value={form.locationGapMinutes} onChange={e => setForm({ ...form, locationGapMinutes: e.target.value })} /></Field>
           <p className="small muted full">iPhone web app: browsers stop sending location when the app is closed or the phone is locked. You get an alert so you know leaving could not be detected.</p>
+          <h3 className="full" style={{ marginTop: 8 }}>Attendance rules</h3>
+          <p className="small muted full">Allowed break, paid or unpaid break, exit alerts and the "ignore short exits" time are set per shift (Shifts & Working Hours) and can be changed for one employee on their page.</p>
+          <label className="row small full"><input type="checkbox" checked={form.alertLongExit !== false} onChange={e => setForm({ ...form, alertLongExit: e.target.checked })} />Alert (you and the employee) when someone is out of the office longer than their shift allows</label>
+          <label className="row small full"><input type="checkbox" checked={form.alertManyExits !== false} onChange={e => setForm({ ...form, alertManyExits: e.target.checked })} />Alert when someone leaves the office more times than their shift allows</label>
+          <h3 className="full" style={{ marginTop: 8 }}>Work from home</h3>
+          <Field label="Work-from-home days per month (blank = no limit)"><input className="input" type="number" min={0} max={31} value={form.wfhMonthlyLimit} onChange={e => setForm({ ...form, wfhMonthlyLimit: e.target.value })} /></Field>
+          <p className="small muted full">Approved and waiting days count. You can still approve more; employees can't ask beyond the limit. Change it for one employee on their page.</p>
+          <label className="row small full"><input type="checkbox" checked={form.wfhRequiresCheckIn !== false} onChange={e => setForm({ ...form, wfhRequiresCheckIn: e.target.checked })} />On work-from-home days employees check in and out from home (selfie / fingerprint, no office area); hours are counted. Off: the day is just marked work from home.</label>
           <h3 className="full" style={{ marginTop: 8 }}>Leave</h3>
           <label className="row small full"><input type="checkbox" checked={form.absentUsesLeave !== false} onChange={e => setForm({ ...form, absentUsesLeave: e.target.checked })} />Absent days use one leave when the month has one left; otherwise loss of pay</label>
           <div className="full"><button className="btn primary" onClick={save}>Save settings</button></div>

@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, CalendarCheck, CalendarX, Clock, AlarmClock, Plane, BadgeIndianRupee, Timer, CircleSlash, Hourglass } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, CalendarX, Clock, AlarmClock, Plane, BadgeIndianRupee, Timer, CircleSlash, Hourglass, Home, LogOut, Coffee, TimerOff, Settings2 } from 'lucide-react';
+import { RulesModal } from '@/components/rules';
 import { fmtDate, fmtMin, fmtTime } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Avatar, Badge, SkeletonRows } from '@/components/ui';
@@ -12,8 +13,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export default function EmployeeDashboard() {
   const { id } = useParams<{ id: string }>();
   const now = new Date();
-  const [year, setYear] = useState(now.getFullYear()); const [month, setMonth] = useState(now.getMonth() + 1);
-  const { data: d, loading } = useApi<any>(`/employees/${id}/summary?year=${year}${month ? `&month=${month}` : ''}`, [year, month]);
+  const [year, setYear] = useState(now.getFullYear()); const [month, setMonth] = useState(now.getMonth() + 1); const [rules, setRules] = useState(false);
+  const { data: d, loading, reload } = useApi<any>(`/employees/${id}/summary?year=${year}${month ? `&month=${month}` : ''}`, [year, month]);
   const e = d?.employee, c = d?.counts || {}, mn = d?.minutes || {};
   const period = month ? `${MONTHS[month - 1]} ${year}` : `Year ${year}`;
   const Card = ({ icon: I, label, v, sub, tone }: any) => <div className={`card stat${tone ? ' ' + tone : ''}`}><div className="i"><I size={16} /></div><div className="small muted">{label}</div><div className="v">{loading ? '…' : v}</div>{sub && <div className="small muted">{sub}</div>}</div>;
@@ -24,6 +25,7 @@ export default function EmployeeDashboard() {
         {e && <><Avatar name={e.name} src={e.photoUrl} /><div><h1 style={{ margin: 0, fontSize: 20 }}>{e.name}</h1><div className="small muted">{e.employeeCode} · {e.designation || 'Employee'} · {e.department?.name || 'No department'} · {e.office?.name || 'No office'} · {e.shift?.name || 'No shift'}</div></div></>}
       </div>
       <div className="filters" style={{ margin: 0 }}>
+        <button className="btn" onClick={() => setRules(true)}><Settings2 size={15} />Attendance rules</button>
         <select className="input" value={month} onChange={x => setMonth(+x.target.value)}><option value={0}>Whole year</option>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select>
         <select className="input" value={year} onChange={x => setYear(+x.target.value)}>{[0, 1, 2, 3].map(k => now.getFullYear() - k).map(y => <option key={y}>{y}</option>)}</select>
       </div>
@@ -41,6 +43,10 @@ export default function EmployeeDashboard() {
       <Card icon={Clock} label="Hours worked" v={fmtMin(mn.work)} sub={mn.visit ? `incl. ${fmtMin(mn.visit)} client visits` : ''} />
       <Card icon={Timer} label="Overtime / extra" v={fmtMin((mn.overtime || 0) + (mn.extra || 0))} />
       <Card icon={Plane} label="Leave requests waiting" v={d?.leave.pending ?? 0} />
+      <Card icon={Home} label="Work from home" v={c.wfh ?? 0} sub={d?.wfh ? `${d.wfh.used}${d.wfh.limit != null ? ` of ${d.wfh.limit}` : ''} this month${d.wfh.pending ? ` · ${d.wfh.pending} waiting` : ''}` : ''} />
+      <Card icon={LogOut} label="Went out of office" v={`${d?.exits ?? 0} times`} sub={mn.exits ? `${fmtMin(mn.exits)} outside` : ''} />
+      <Card icon={Coffee} label="Break" v={fmtMin(mn.break)} sub={mn.extraBreak ? `${fmtMin(mn.extraBreak)} over the allowed break` : 'within the allowed break'} tone={mn.extraBreak ? 'warn' : undefined} />
+      <Card icon={TimerOff} label="Short-hour days" v={c.shortHours ?? 0} sub="worked less than a full day" tone={c.shortHours ? 'warn' : undefined} />
     </div>
 
     {d && <div className="card" style={{ marginTop: 14 }}><div className="card-head"><h2>Leave by type · {period}</h2></div>
@@ -50,11 +56,12 @@ export default function EmployeeDashboard() {
           <td style={{ color: t.lop ? 'var(--danger)' : undefined }}>{t.lop || '–'}</td></tr>) : <tr><td colSpan={5} className="muted">No leave types. Add them in Leave Management.</td></tr>}
       </tbody></table></div></div>}
 
+    {rules && e && <RulesModal employee={e} onClose={() => setRules(false)} onSaved={reload} />}
     <div className="card" style={{ marginTop: 14 }}><LeaveOverview employee={{ id, name: e?.name || '' }} /></div>
 
     <div className="card" style={{ marginTop: 14 }}><div className="card-head"><h2>Daily attendance · {period}</h2><a className="btn sm" href={`/calendar?employee=${id}`}>Open calendar</a></div>
-      <div className="table-wrap"><table><thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Worked</th><th>Late</th><th>Overtime</th></tr></thead><tbody>
-        {loading ? <SkeletonRows cols={7} /> : d?.records.length ? d.records.map((r: any) => <tr key={r.id}><td>{fmtDate(r.date)}</td><td><Badge v={r.status} />{r.leaveDeduct === 'LOP' && <span className="badge b-ABSENT" style={{ marginLeft: 4 }}>LOP</span>}</td><td>{fmtTime(r.checkIn)}</td><td>{fmtTime(r.checkOut)}</td><td>{fmtMin(r.workMinutes)}</td><td>{r.lateMinutes ? `${r.lateMinutes}m` : '–'}</td><td>{fmtMin(r.overtimeMin + (r.extraMinutes || 0))}</td></tr>) : <tr><td colSpan={7} className="muted">No attendance in this period</td></tr>}
+      <div className="table-wrap"><table><thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Worked</th><th>Break</th><th>Extra break</th><th>Exits</th><th>Late</th><th>Overtime</th></tr></thead><tbody>
+        {loading ? <SkeletonRows cols={10} /> : d?.records.length ? d.records.map((r: any) => <tr key={r.id}><td>{fmtDate(r.date)}</td><td><Badge v={r.status} />{r.leaveDeduct === 'LOP' && <span className="badge b-ABSENT" style={{ marginLeft: 4 }}>LOP</span>}{r.wfh && r.status !== 'WFH' && <span className="badge b-WFH" style={{ marginLeft: 4 }}>WFH</span>}{r.shortHours && <span className="badge b-LATE" style={{ marginLeft: 4 }}>Short hours</span>}</td><td>{fmtTime(r.checkIn)}</td><td>{fmtTime(r.checkOut)}</td><td>{fmtMin(r.workMinutes)}</td><td>{fmtMin(r.breakMinutes)}</td><td style={{ color: r.extraBreakMinutes ? 'var(--danger)' : undefined }}>{fmtMin(r.extraBreakMinutes)}</td><td>{r.exitCount ? `${r.exitCount} (${r.exitMinutes}m)` : '–'}</td><td>{r.lateMinutes ? `${r.lateMinutes}m` : '–'}</td><td>{fmtMin(r.overtimeMin + (r.extraMinutes || 0))}</td></tr>) : <tr><td colSpan={10} className="muted">No attendance in this period</td></tr>}
       </tbody></table></div>
     </div>
   </div>;

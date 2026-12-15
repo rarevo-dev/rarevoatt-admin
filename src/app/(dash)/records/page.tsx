@@ -23,13 +23,13 @@ export default function Records() {
     <div className="page-head"><div><h1>Attendance Records</h1><div className="muted small">{data?.length ?? 0} records</div></div>
       <div className="row"><button className="btn" onClick={() => setManual({ type: 'CHECK_IN' })}><Plus size={15} />Manual entry</button><button className="btn" onClick={() => exp('xlsx')}><FileSpreadsheet size={15} />Excel</button><button className="btn" onClick={() => exp('pdf')}><FileText size={15} />PDF</button></div></div>
     <RecordFilters f={f} set={setF} />
-    <div className="table-wrap"><table><thead><tr><th>Date</th><th>Employee</th><th>Department</th><th>Office</th><th>Check-in</th><th>Check-out</th><th>Worked</th><th>Late</th><th>Status</th><th>Verification</th><th></th></tr></thead>
-      <tbody>{loading && !data ? <SkeletonRows cols={11} /> : data?.length ? data.map(r => {
+    <div className="table-wrap"><table><thead><tr><th>Date</th><th>Employee</th><th>Department</th><th>Office</th><th>Check-in</th><th>Check-out</th><th>Worked</th><th>Break</th><th>Exits</th><th>Late</th><th>Status</th><th>Verification</th><th></th></tr></thead>
+      <tbody>{loading && !data ? <SkeletonRows cols={13} /> : data?.length ? data.map(r => {
         const ph = r.events.filter((e: any) => e.photo && !e.photo.deleted);
         return <tr key={r.id}><td>{fmtDate(r.date)}</td><td><div style={{ fontWeight: 500 }}>{r.employee.name}</div><div className="small muted">{r.employee.employeeCode}</div></td><td>{r.employee.department?.name || '–'}</td><td>{r.office?.name || '–'}</td>
-          <td>{fmtTime(r.checkIn)}</td><td>{fmtTime(r.checkOut)}</td><td>{fmtMin(r.workMinutes)}</td><td>{r.lateMinutes ? `${r.lateMinutes}m` : '–'}</td><td><Badge v={r.status} /></td><td>{r.verifyStatus ? <Badge v={r.verifyStatus} /> : '–'}</td>
+          <td>{fmtTime(r.checkIn)}</td><td>{fmtTime(r.checkOut)}</td><td>{fmtMin(r.workMinutes)}</td><td title={r.extraBreakMinutes ? `${r.extraBreakMinutes} min over the allowed break` : ''}>{fmtMin(r.breakMinutes)}{r.extraBreakMinutes > 0 && <span className="small lop"> +{r.extraBreakMinutes}m</span>}</td><td>{r.exitCount ? `${r.exitCount}× · ${r.exitMinutes}m` : '–'}</td><td>{r.lateMinutes ? `${r.lateMinutes}m` : '–'}</td><td><Badge v={r.status} />{r.wfh && r.status !== 'WFH' && <span className="badge b-WFH" style={{ marginLeft: 4 }}>WFH</span>}{r.shortHours && <span className="badge b-LATE" style={{ marginLeft: 4 }}>Short</span>}</td><td>{r.verifyStatus ? <Badge v={r.verifyStatus} /> : '–'}</td>
           <td>{ph.length > 0 && <button className="icon-btn" title="Selfies" onClick={() => setPhotos({ r, ph })}><Img size={15} /></button>}</td></tr>;
-      }) : <tr><td colSpan={11}><Empty text={ready ? 'No records for these filters' : 'Pick a date range'} /></td></tr>}</tbody></table></div>
+      }) : <tr><td colSpan={13}><Empty text={ready ? 'No records for these filters' : 'Pick a date range'} /></td></tr>}</tbody></table></div>
 
     {photos && <Modal title={`${photos.r.employee.name} · ${fmtDate(photos.r.date)}`} onClose={() => setPhotos(null)}>
       <div className="grid g2">{photos.ph.map((e: any) => <div key={e.id}><img src={photoUrl(e.photo.id)} alt="" style={{ width: '100%', borderRadius: 6, border: '1px solid var(--border)' }} /><div className="small muted" style={{ marginTop: 4 }}>{e.type.replace('_', ' ')} · {fmtTime(e.at)}{e.distanceM != null ? ` · ${Math.round(e.distanceM)} m` : ''}</div></div>)}</div>
