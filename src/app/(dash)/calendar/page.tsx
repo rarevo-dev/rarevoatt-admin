@@ -16,7 +16,7 @@ function Cal() {
   return (<>
     <div className="page-head"><h1>Attendance Calendar</h1>
       <select className="input" style={{ width: 280 }} value={emp} onChange={e => setEmp(e.target.value)}><option value="">Select employee</option>{emps.data?.map(e => <option key={e.id} value={e.id}>{e.name} ({e.employeeCode})</option>)}</select></div>
-    <div className="card">{emp ? <AttendanceCalendar data={cal.data} month={month} setMonth={setMonth} /> : <Empty text="Select an employee to view their calendar" />}</div>
+    <div className="card">{emp ? <AttendanceCalendar data={cal.data} month={month} setMonth={setMonth} employeeId={emp} onChanged={cal.reload} /> : <Empty text="Select an employee to view their calendar" />}</div>
   </>);
 }
 export default function Page() { return <Suspense><Cal /></Suspense>; }

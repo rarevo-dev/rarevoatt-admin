@@ -15,7 +15,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
   );
 }
 
-export const Badge = ({ v, label }: { v?: string | null; label?: string }) => <span className={`badge b-${v}`}>{label || (v || '').replace('_', ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase())}</span>;
+export const Badge = ({ v, label }: { v?: string | null; label?: string }) => <span className={`badge b-${v}`}>{label || (v === 'WFH' ? 'WFH' : (v || '').replace('_', ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase()))}</span>;
 
 export const Field = ({ label, children, full }: { label: string; children: ReactNode; full?: boolean }) => <div className={`field${full ? ' full' : ''}`}><label>{label}</label>{children}</div>;
 
