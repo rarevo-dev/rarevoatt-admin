@@ -137,7 +137,7 @@ function Week() {
     if (r) { const st = r.checkIn && !r.checkOut && k === today ? 'WORKING' : r.status; return { st, r }; }
     if (hol.has(k)) return { st: 'HOLIDAY' };
     if (e.weeklyOffDays.includes(d.getUTCDay())) return { st: 'OFF' };
-    if (k > today) return { st: 'FUTURE' };
+    if (k > today || k < '2026-12-16') return { st: 'FUTURE' }; // nothing before the fresh start (16 Dec 2026)
     return { st: k === today ? 'NOT_IN' : 'ABSENT' };
   };
   const totals = days.map(d => (data?.employees || []).filter((e: any) => { const c = cell(e, d); return c.r?.checkIn; }).length);
