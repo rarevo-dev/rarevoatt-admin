@@ -20,7 +20,7 @@ export default function Employees() {
 
   async function save() {
     try {
-      const body = { name: edit.name, email: edit.email, phone: edit.phone, designation: edit.designation, departmentId: edit.departmentId || null, officeId: edit.officeId || null, shiftId: edit.shiftId || null, active: edit.active ?? true };
+      const body = { name: edit.name, email: edit.email, phone: edit.phone, designation: edit.designation, departmentId: edit.departmentId || null, officeId: edit.officeId || null, shiftId: edit.shiftId || null, active: edit.active ?? true, ...(edit.id ? { anywhereAccess: !!edit.anywhereAccess } : {}) };
       if (edit.id) { await api(`/employees/${edit.id}`, { method: 'PATCH', json: body }); toast('Employee updated'); }
       else { const r = await api('/employees', { method: 'POST', json: body }); setCreds({ name: edit.name, ...r.credentials }); }
       setEdit(null); reload();
@@ -65,6 +65,7 @@ export default function Employees() {
         <Field label="New department"><div className="row"><input className="input" value={newDep} onChange={e => setNewDep(e.target.value)} placeholder="e.g. Sales" /><button className="btn" type="button" onClick={addDep}>Add</button></div></Field>
         <Field label="Office location"><select className="input" value={edit.officeId || ''} onChange={e => setEdit({ ...edit, officeId: e.target.value })}><option value="">—</option>{offices.data?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
         <Field label="Working shift"><select className="input" value={edit.shiftId || ''} onChange={e => setEdit({ ...edit, shiftId: e.target.value })}><option value="">—</option>{shifts.data?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
+        {edit.id && <label className="row small full" style={{ gap: 6, alignItems: 'flex-start' }}><input type="checkbox" checked={!!edit.anywhereAccess} onChange={e => setEdit({ ...edit, anywhereAccess: e.target.checked })} /><span><b>Check in from anywhere</b> (special access). No office area or WiFi needed; the app reminds them at shift start and they still confirm with fingerprint / Face ID / selfie. Breaks and leaving are not tracked.</span></label>}
         {edit.id && <Field label="Status"><select className="input" value={String(edit.active)} onChange={e => setEdit({ ...edit, active: e.target.value === 'true' })}><option value="true">Active</option><option value="false">Inactive</option></select></Field>}
       </div>
       {!edit.id && <p className="small muted" style={{ marginTop: 12 }}>An Employee ID and a temporary password are generated automatically. The employee must change the password at first login.</p>}
