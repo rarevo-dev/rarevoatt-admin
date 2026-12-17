@@ -138,3 +138,6 @@ tr:last-child td{border-bottom:none}tbody tr:hover{background:#FBFCFB}
 .lop{color:var(--danger);font-weight:500}
 .chips{display:flex;flex-wrap:wrap;gap:4px}.chip{padding:1px 6px;border-radius:4px;background:var(--bg);font-size:12px}.chip.lop{background:#FDECEC}
 .stat.warn .i{background:#FEF3C7;color:#B45309}.stat.bad .i{background:#FEE2E2;color:var(--danger)}
+
+/* Nine stat boxes: one row on wide screens, three rows of three otherwise (never a half-empty row). */
+.stat9{grid-template-columns:repeat(9,1fr)}@media (max-width:1500px){.stat9{grid-template-columns:repeat(3,1fr)}}

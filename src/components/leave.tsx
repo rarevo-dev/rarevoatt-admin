@@ -103,7 +103,7 @@ export function LeaveOverview({ employee, expanded, onYear }: { employee: { id: 
       <div className="row" style={{ gap: 4 }}><button className="btn sm" onClick={() => setLedger(true)}>Ledger</button><button className="btn sm" onClick={() => setSetB(true)}>Set balance</button><button className="btn sm" onClick={() => setAdj(true)}>Adjust</button><button className="btn sm" onClick={() => setEdit(true)}><Pencil size={13} />Leave policy</button><button className="btn sm" onClick={() => setYear(y => y - 1)}>‹</button><button className="btn sm" onClick={() => setYear(y => y + 1)}>›</button></div></div>
     {loading && !data ? <div className="sk" /> : data && <>
       <p className="small muted" style={{ marginBottom: 8 }}>{p.yearly} days a year, {n2(p.monthlyAccrual)} added each month{p.monthlyLimit != null ? `, max ${p.monthlyLimit} a month` : ''}, carry forward {p.carryForward ? 'on' : 'off'}. {p.custom ? <b>Custom for this employee.</b> : 'Company policy.'}{data.entitled < p.yearly ? ` ${n2(data.entitled)} this year (joined mid-year).` : ''}</p>
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(130px,1fr))', marginBottom: 10 }}>
+      <div className="grid stat9" style={{ marginBottom: 10 }}>
         {([['Yearly total', n2(data.entitled)], ['Used', n2(data.used)], ['Left this year', n2(data.remainingYear)], ['Left this month', n2(data.remainingThisMonth)], ['Extra (paid)', data.extraPaid], ['Work from home', data.wfhDays], ['Loss of pay', data.totalLop], ['Holidays', data.holidays], ['Waiting requests', data.pendingRequests]] as [string, any][]).map(([l, v]) =>
           <div key={l} className="card stat" style={{ padding: 10 }}><span className="small muted">{l}</span><span className="v" style={{ fontSize: 18, color: l === 'Loss of pay' && +v > 0 ? 'var(--danger)' : l.startsWith('Left') ? 'var(--primary-dark)' : undefined }}>{v}</span></div>)}
       </div>
@@ -188,12 +188,16 @@ const DOT: Record<string, [string, string]> = { LEAVE: ['Paid leave', '#3B5FA8']
 
 /** One employee's leave year: totals, leave per month and a 12-month calendar of every leave day. */
 export function LeaveDashboard({ employee, onClose }: { employee: { id: string; name: string; employeeCode?: string }; onClose: () => void }) {
-  const [year, setYear] = useState(new Date().getFullYear());
-  return <Modal wide title={`${employee.name}${employee.employeeCode ? ` · ${employee.employeeCode}` : ''}`} onClose={onClose}>
-    <LeaveOverview employee={employee} expanded onYear={setYear} />
-    <LeaveYearView employee={employee} year={year} />
-    <div style={{ marginTop: 18 }}><HoursPanel employeeId={employee.id} /></div>
-    <p className="small" style={{ marginTop: 8 }}><a href={`/employees/${employee.id}`}>Open full profile →</a></p>
+  const year = new Date().getFullYear();
+  const { data: d } = useApi<any>(`/leave/summary/${employee.id}?year=${year}`);
+  const tiles: [string, any, string?][] = d ? [['Yearly total', n2(d.entitled)], ['Used', n2(d.used)], ['Left this year', n2(d.remainingYear), 'var(--primary-dark)'], ['Left this month', n2(d.remainingThisMonth), 'var(--primary-dark)'], ['Loss of pay', d.totalLop, d.totalLop > 0 ? 'var(--danger)' : undefined]] : [];
+  return <Modal title={`${employee.name}${employee.employeeCode ? ` · ${employee.employeeCode}` : ''}`} onClose={onClose}
+    footer={<><button className="btn" onClick={onClose}>Close</button><a className="btn primary" href={`/employees/${employee.id}`}>Open full profile</a></>}>
+    <p className="small muted" style={{ marginBottom: 10 }}>Leave {year}{d?.policy ? ` · ${d.policy.name || 'Company policy'}: ${d.policy.yearly} a year, ${n2(d.policy.monthlyAccrual)} a month` : ''}</p>
+    {!d ? <div className="sk" /> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 8 }}>
+      {tiles.map(([l, v, c]) => <div key={l} className="card stat" style={{ padding: 10 }}><span className="small muted">{l}</span><span className="v" style={{ fontSize: 18, color: c }}>{v}</span></div>)}
+    </div>}
+    <p className="small muted" style={{ marginTop: 10 }}>The full profile has month by month leave, the year calendar, hours worked and attendance.</p>
   </Modal>;
 }
 
