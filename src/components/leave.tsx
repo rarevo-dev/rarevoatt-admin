@@ -53,24 +53,45 @@ export const policyBody = (p: any) => Object.fromEntries(Object.entries(p).filte
 /** Admin: change one employee's leave policy (only the values ticked differ from the company policy). */
 export function EmployeePolicyModal({ employee, onClose, onSaved }: { employee: { id: string; name: string }; onClose: () => void; onSaved?: () => void }) {
   const toast = useToast();
-  const { data } = useApi<any>(`/leave/policy/${employee.id}`);
+  const { data, reload } = useApi<any>(`/leave/policy/${employee.id}`);
+  const pols = useApi<any[]>('/leave/policies');
   const [p, setP] = useState<any>(null);
   useEffect(() => { if (data) setP({ ...data.override }); }, [data]);
   async function save(body: any) {
     try { await api(`/leave/policy/${employee.id}`, { method: 'PUT', json: body }); toast('Leave policy saved'); onSaved?.(); onClose(); } catch (e: any) { toast(e.message, true); }
   }
-  return <Modal title={`Leave policy: ${employee.name}`} onClose={onClose} footer={<><button className="btn" onClick={() => save({})}>Use company policy</button><div style={{ flex: 1 }} /><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!p} onClick={() => save(policyBody(p))}>Save</button></>}>
+  async function assign(policyId: string) {
+    try { await api('/leave/policies/assign', { method: 'POST', json: { policyId, employeeIds: [employee.id] } }); toast('Policy changed'); reload(); onSaved?.(); } catch (e: any) { toast(e.message, true); }
+  }
+  return <Modal title={`Leave policy: ${employee.name}`} onClose={onClose} footer={<><button className="btn" onClick={() => save({})}>Remove own changes</button><div style={{ flex: 1 }} /><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!p} onClick={() => save(policyBody(p))}>Save</button></>}>
     {!data || !p ? <div className="sk" /> : <>
-      <p className="small muted" style={{ marginBottom: 10 }}>Company policy: {data.global.yearly} days a year, {data.global.monthly == null ? 'auto' : data.global.monthly} a month, {data.global.monthlyLimit == null ? 'no monthly limit' : `max ${data.global.monthlyLimit} a month`}, carry forward {data.global.carryForward ? 'on' : 'off'}. Tick a value to change it for this employee only.</p>
+      <Field label="Policy"><select className="input" value={data.policyId} onChange={e => assign(e.target.value)}>{pols.data?.map(x => <option key={x.id} value={x.id}>{x.name}{x.isDefault ? ' (default)' : ''}</option>)}</select></Field>
+      <p className="small muted" style={{ margin: '10px 0' }}>{data.policyName}: {data.global.yearly} days a year, {data.global.monthly == null ? n2(data.global.yearly / 12) : data.global.monthly} added each month, {data.global.monthlyLimit == null ? 'no monthly limit' : `max ${data.global.monthlyLimit} a month`}, carry forward {data.global.carryForward ? 'on' : 'off'}. Tick a value below to change it for this employee only.</p>
       <PolicyFields p={p} set={setP} inherit={data.global} />
     </>}
   </Modal>;
 }
 
-/** A carried amount; negative = used ahead of what had built up, taken off the next months. */
+/** Create or edit a named policy. */
+export function PolicyModal({ policy, onClose, onSaved }: { policy: any; onClose: () => void; onSaved: () => void }) {
+  const toast = useToast();
+  const [p, setP] = useState<any>(policy.id ? { ...policy } : { name: '', yearly: 14, monthly: null, monthlyLimit: null, carryForward: true });
+  async function save() {
+    try {
+      const body = { name: p.name, ...policyBody(p) };
+      await api(policy.id ? `/leave/policies/${policy.id}` : '/leave/policies', { method: policy.id ? 'PATCH' : 'POST', json: body });
+      toast(policy.id ? 'Policy saved. Balances of its employees use it from now on.' : 'Policy created'); onSaved(); onClose();
+    } catch (e: any) { toast(e.message, true); }
+  }
+  return <Modal title={policy.id ? `Edit policy: ${policy.name}` : 'New leave policy'} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!p.name?.trim()} onClick={save}>Save</button></>}>
+    <div className="form" style={{ marginBottom: 10 }}><Field label="Policy name"><input className="input" value={p.name} placeholder="e.g. Standard, Senior staff, Probation" onChange={e => setP({ ...p, name: e.target.value })} /></Field></div>
+    <PolicyFields p={p} set={setP} />
+    {policy.id && <p className="small muted" style={{ marginTop: 8 }}>{policy.employees} employee(s) follow this policy. Their balances are worked out again with the new values.</p>}
+  </Modal>;
+}
+
 const Owed = ({ v }: { v: number }) => v < 0 ? <span className="lop" title="Used ahead of what had built up; taken off the next months">{v}</span> : <>{v}</>;
 
-/** Yearly leave of one employee: total, used, left this year and this month, then month by month. */
 export function LeaveOverview({ employee }: { employee: { id: string; name: string } }) {
   const [year, setYear] = useState(new Date().getFullYear());
   const { data, loading, reload } = useApi<any>(`/leave/summary/${employee.id}?year=${year}`, [year]);
