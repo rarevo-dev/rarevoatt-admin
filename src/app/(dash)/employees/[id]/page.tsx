@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, CalendarCheck, CalendarX, Clock, AlarmClock, Plane, BadgeIndianRupee, Timer, CircleSlash, Hourglass, Home, LogOut, Coffee, TimerOff, Settings2 } from 'lucide-react';
 import { RulesModal } from '@/components/rules';
+import { AdminAccess } from '@/components/admin-access';
 import { fmtDate, fmtMin, fmtTime } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Avatar, Badge, SkeletonRows } from '@/components/ui';
@@ -57,6 +58,7 @@ export default function EmployeeDashboard() {
       </tbody></table></div></div>}
 
     {rules && e && <RulesModal employee={e} onClose={() => setRules(false)} onSaved={reload} />}
+    {e && <div style={{ marginTop: 14 }}><AdminAccess employee={e} /></div>}
     <div className="card" style={{ marginTop: 14 }}><LeaveOverview employee={{ id, name: e?.name || '' }} /></div>
 
     <div className="card" style={{ marginTop: 14 }}><div className="card-head"><h2>Daily attendance · {period}</h2><a className="btn sm" href={`/calendar?employee=${id}`}>Open calendar</a></div>
