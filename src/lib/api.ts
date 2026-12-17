@@ -26,6 +26,8 @@ const TZ = 'Asia/Kolkata';
 export const fmtTime = (d?: string | null) => (d ? new Date(d).toLocaleTimeString('en-IN', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }) : '–');
 export const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString('en-IN', { timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric' }) : '–');
 export const fmtDT = (d?: string | null) => (d ? new Date(d).toLocaleString('en-IN', { timeZone: TZ, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–');
+/** "445 min (7h 25m)"; under an hour just "45 min". */
+export const minH = (m?: number | null) => (!m ? '–' : m < 60 ? `${m} min` : `${m} min (${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''})`);
 export const fmtMin = (m?: number) => (m ? `${Math.floor(m / 60)}h ${m % 60}m` : '–');
 export const liveMin = (r: any) => (r?.checkIn ? (r.checkOut ? r.workMinutes : Math.round((Date.now() - +new Date(r.checkIn)) / 60000)) : 0);
 export const initials = (n = '') => n.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();

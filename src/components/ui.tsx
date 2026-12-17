@@ -1,5 +1,6 @@
 'use client';
 import { createContext, ReactNode, useCallback, useContext, useState } from 'react';
+import type React from 'react';
 import { X } from 'lucide-react';
 import { initials } from '@/lib/api';
 
@@ -39,4 +40,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setList(l => l.filter(t => t.id !== id)), 3500);
   }, []);
   return <ToastCtx.Provider value={push}>{children}<div className="toasts">{list.map(t => <div key={t.id} className={`toast${t.err ? ' err' : ''}`}>{t.text}</div>)}</div></ToastCtx.Provider>;
+}
+
+/** An employee's name that opens their profile page (anywhere in the admin). */
+export function EmpLink({ id, name, style }: { id?: string | null; name: string; style?: React.CSSProperties }) {
+  if (!id) return <>{name}</>;
+  return <a href={`/employees/${id}`} onClick={e => e.stopPropagation()} className="emp-link" style={{ color: 'inherit', fontWeight: 500, ...style }} title="Open profile">{name}</a>;
 }

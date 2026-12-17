@@ -4,7 +4,7 @@ import { FileSpreadsheet, FileText, Image as Img, Plus } from 'lucide-react';
 import { api, download, fmtDate, fmtMin, fmtTime, photoUrl } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { useLive } from '@/lib/live';
-import { Badge, Empty, Field, Modal, SkeletonRows, useToast } from '@/components/ui';
+import { Badge, Empty, Field, Modal, SkeletonRows, useToast, EmpLink } from '@/components/ui';
 import { RecordFilters, emptyFilter, toQs } from '@/components/filters';
 
 export default function Records() {
@@ -26,7 +26,7 @@ export default function Records() {
     <div className="table-wrap"><table><thead><tr><th>Date</th><th>Employee</th><th>Department</th><th>Office</th><th>Check-in</th><th>Check-out</th><th>Worked</th><th>Break</th><th>Exits</th><th>Late</th><th>Status</th><th>Verification</th><th></th></tr></thead>
       <tbody>{loading && !data ? <SkeletonRows cols={13} /> : data?.length ? data.map(r => {
         const ph = r.events.filter((e: any) => e.photo && !e.photo.deleted);
-        return <tr key={r.id}><td>{fmtDate(r.date)}</td><td><div style={{ fontWeight: 500 }}>{r.employee.name}</div><div className="small muted">{r.employee.employeeCode}</div></td><td>{r.employee.department?.name || '–'}</td><td>{r.office?.name || '–'}</td>
+        return <tr key={r.id}><td>{fmtDate(r.date)}</td><td><div style={{ fontWeight: 500 }}><EmpLink id={r.employeeId} name={r.employee.name} /></div><div className="small muted">{r.employee.employeeCode}</div></td><td>{r.employee.department?.name || '–'}</td><td>{r.office?.name || '–'}</td>
           <td>{fmtTime(r.checkIn)}</td><td>{fmtTime(r.checkOut)}</td><td>{fmtMin(r.workMinutes)}</td><td title={r.extraBreakMinutes ? `${r.extraBreakMinutes} min over the allowed break` : ''}>{fmtMin(r.breakMinutes)}{r.extraBreakMinutes > 0 && <span className="small lop"> +{r.extraBreakMinutes}m</span>}</td><td>{r.exitCount ? `${r.exitCount}× · ${r.exitMinutes}m` : '–'}</td><td>{r.lateMinutes ? `${r.lateMinutes}m` : '–'}</td><td><Badge v={r.status} />{r.wfh && r.status !== 'WFH' && <span className="badge b-WFH" style={{ marginLeft: 4 }}>WFH</span>}{r.shortHours && <span className="badge b-LATE" style={{ marginLeft: 4 }}>Short</span>}</td><td>{r.verifyStatus ? <Badge v={r.verifyStatus} /> : '–'}</td>
           <td>{ph.length > 0 && <button className="icon-btn" title="Selfies" onClick={() => setPhotos({ r, ph })}><Img size={15} /></button>}</td></tr>;
       }) : <tr><td colSpan={13}><Empty text={ready ? 'No records for these filters' : 'Pick a date range'} /></td></tr>}</tbody></table></div>

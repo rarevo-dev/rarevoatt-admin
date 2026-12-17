@@ -4,6 +4,7 @@ import { Pencil } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Field, Modal, useToast } from '@/components/ui';
+import { HoursPanel } from '@/components/hours';
 
 const day = (d: string) => new Date(d).toLocaleDateString('en-IN', { timeZone: 'UTC', day: '2-digit', month: 'short' });
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -23,7 +24,7 @@ export function DayChips({ r }: { r: any }) {
 export const KIND_LABEL: Record<string, string> = { LEAVE: 'Leave', EXTRA: 'Extra leave', WFH: 'Work from home' };
 export const KindBadge = ({ r }: { r: any }) => <span className={`badge b-${r.kind === 'LEAVE' ? 'LEAVE' : r.kind}`}>{KIND_LABEL[r.kind] || 'Leave'}</span>;
 
-/** Yearly days, per month (auto = yearly / 12, or a custom figure), monthly limit and carry forward. */
+/** Yearly days and monthly days (both set by the admin), monthly limit and carry forward. */
 export function PolicyFields({ p, set, inherit }: { p: any; set: (p: any) => void; inherit?: any }) {
   // With `inherit` (per-employee form), each value can use the company value instead.
   const own = (k: string) => !inherit || k in p;
@@ -32,17 +33,16 @@ export function PolicyFields({ p, set, inherit }: { p: any; set: (p: any) => voi
   const monthlyV = own('monthly') ? p.monthly : inherit.monthly;
   const auto = monthlyV == null;
   const per = auto ? yearly / 12 : +monthlyV || 0;
+  // The monthly number is set by the admin, never worked out from the yearly one. An older policy with none gets
+  // yearly ÷ 12 filled in once, which the admin can change.
+  useEffect(() => { if (own('monthly') && (p.monthly == null || p.monthly === '') && yearly) set({ ...p, monthly: n2(yearly / 12) }); }, []);
   const Own = ({ k }: { k: string }) => inherit ? <label className="row small muted" style={{ gap: 4, marginTop: 4 }}><input type="checkbox" checked={own(k)} onChange={e => toggle(k, e.target.checked)} />Change for this employee</label> : null;
   return <div className="form">
     <Field label="Leave days per year"><input className="input" type="number" min={0} step={0.5} disabled={!own('yearly')} value={own('yearly') ? p.yearly ?? '' : inherit.yearly} onChange={e => set({ ...p, yearly: e.target.value })} /><Own k="yearly" /></Field>
-    <Field label="Added each month">
-      <div className="row" style={{ gap: 6 }}>
-        <select className="input" style={{ width: 150 }} disabled={!own('monthly')} value={auto ? 'auto' : 'custom'} onChange={e => set({ ...p, monthly: e.target.value === 'auto' ? null : n2(yearly / 12) })}><option value="auto">Auto (÷ 12)</option><option value="custom">Custom</option></select>
-        <input className="input" type="number" min={0} step={0.01} disabled={!own('monthly') || auto} value={auto ? n2(per) : monthlyV ?? ''} onChange={e => set({ ...p, monthly: e.target.value })} />
-      </div><Own k="monthly" /></Field>
+    <Field label="Leave days added each month"><input className="input" type="number" min={0} step={0.25} disabled={!own('monthly')} value={own('monthly') ? p.monthly ?? '' : n2(per)} onChange={e => set({ ...p, monthly: e.target.value })} placeholder="e.g. 1" /><Own k="monthly" /></Field>
     <Field label="Monthly limit (blank = no limit)"><input className="input" type="number" min={0} step={0.5} disabled={!own('monthlyLimit')} value={(own('monthlyLimit') ? p.monthlyLimit : inherit.monthlyLimit) ?? ''} onChange={e => set({ ...p, monthlyLimit: e.target.value === '' ? null : e.target.value })} /><Own k="monthlyLimit" /></Field>
     <Field label="Carry forward"><select className="input" disabled={!own('carryForward')} value={String(own('carryForward') ? !!p.carryForward : inherit.carryForward)} onChange={e => set({ ...p, carryForward: e.target.value === 'true' })}><option value="true">Yes: unused days move to the next month</option><option value="false">No: unused days lapse at month end</option></select><Own k="carryForward" /></Field>
-    <p className="small muted full">{n2(per)} day(s) are added each month{!auto && per * 12 > yearly + 0.05 ? `, until ${yearly} are reached (by ${MONTHS[Math.min(11, Math.ceil(yearly / (per || 1)) - 1)]})` : ''}{!auto && per * 12 < yearly - 0.05 ? ` (${n2(per * 12)} a year, less than the ${yearly} set)` : ''}.</p>
+    <p className="small muted full">{n2(per)} day(s) are added each month, up to {yearly} in the year. Taken leave comes off automatically; use Add / take for extra days{!auto && per * 12 > yearly + 0.05 ? `, until ${yearly} are reached (by ${MONTHS[Math.min(11, Math.ceil(yearly / (per || 1)) - 1)]})` : ''}{!auto && per * 12 < yearly - 0.05 ? ` (${n2(per * 12)} a year, less than the ${yearly} set)` : ''}.</p>
   </div>;
 }
 
@@ -92,10 +92,11 @@ export function PolicyModal({ policy, onClose, onSaved }: { policy: any; onClose
 
 const Owed = ({ v }: { v: number }) => v < 0 ? <span className="lop" title="Used ahead of what had built up; taken off the next months">{v}</span> : <>{v}</>;
 
-export function LeaveOverview({ employee }: { employee: { id: string; name: string } }) {
+export function LeaveOverview({ employee, expanded, onYear }: { employee: { id: string; name: string }; expanded?: boolean; onYear?: (y: number) => void }) {
   const [year, setYear] = useState(new Date().getFullYear());
+  useEffect(() => { onYear?.(year); }, [year]);
   const { data, loading, reload } = useApi<any>(`/leave/summary/${employee.id}?year=${year}`, [year]);
-  const [open, setOpen] = useState(false); const [edit, setEdit] = useState(false); const [ledger, setLedger] = useState(false); const [adj, setAdj] = useState(false); const [setB, setSetB] = useState(false);
+  const [open, setOpen] = useState(!!expanded); const [edit, setEdit] = useState(false); const [ledger, setLedger] = useState(false); const [adj, setAdj] = useState(false); const [setB, setSetB] = useState(false);
   const p = data?.policy;
   return <div>
     <div className="card-head" style={{ marginBottom: 8 }}><h3>Leave {year}</h3>
@@ -181,4 +182,56 @@ export function SetBalanceModal({ employee, onClose, onSaved }: { employee: { id
       </div>
     </>}
   </Modal>;
+}
+
+const DOT: Record<string, [string, string]> = { LEAVE: ['Paid leave', '#3B5FA8'], LOP: ['Loss of pay', '#DC5555'], EXTRA: ['Extra leave', '#1F6E8C'], WFH: ['Work from home', '#8A5CC2'], HOLIDAY: ['Holiday', '#D98A1A'], SUNDAY: ['Sunday', '#C9CFCB'] };
+
+/** One employee's leave year: totals, leave per month and a 12-month calendar of every leave day. */
+export function LeaveDashboard({ employee, onClose }: { employee: { id: string; name: string; employeeCode?: string }; onClose: () => void }) {
+  const [year, setYear] = useState(new Date().getFullYear());
+  return <Modal wide title={`${employee.name}${employee.employeeCode ? ` · ${employee.employeeCode}` : ''}`} onClose={onClose}>
+    <LeaveOverview employee={employee} expanded onYear={setYear} />
+    <LeaveYearView employee={employee} year={year} />
+    <div style={{ marginTop: 18 }}><HoursPanel employeeId={employee.id} /></div>
+    <p className="small" style={{ marginTop: 8 }}><a href={`/employees/${employee.id}`}>Open full profile →</a></p>
+  </Modal>;
+}
+
+/** Leave per month (bars) and a 12-month calendar of every leave day, holiday and Sunday. */
+export function LeaveYearView({ employee, year }: { employee: { id: string }; year: number }) {
+  const reqs = useApi<any[]>(`/leave/requests?status=APPROVED&employeeId=${employee.id}`);
+  const hols = useApi<any[]>(`/leave/holidays?year=${year}`, [year]);
+  const sum = useApi<any>(`/leave/summary/${employee.id}?year=${year}`, [year]);
+  const mark: Record<string, string> = {};
+  const names: Record<string, string> = {};
+  for (const h of hols.data || []) { const k = String(h.date).slice(0, 10); mark[k] = 'HOLIDAY'; names[k] = h.name; }
+  for (const r of reqs.data || []) {
+    const lop = new Set((r.lopDates || []).map((d: string) => d.slice(0, 10)));
+    for (const d of reqDays(r)) { const k = d.slice(0, 10); if (!k.startsWith(String(year))) continue; mark[k] = r.kind === 'WFH' ? 'WFH' : lop.has(k) ? 'LOP' : r.kind === 'EXTRA' ? 'EXTRA' : 'LEAVE'; names[k] = [KIND_LABEL[r.kind], r.leaveType?.name, r.reason].filter(Boolean).join(' · '); }
+  }
+  const months = sum.data?.months || [];
+  const top = Math.max(1, ...months.map((m: any) => (m.used || 0) + (m.extra || 0) + (m.lop || 0)));
+  const count = (k: string) => Object.values(mark).filter(v => v === k).length;
+  return <div>
+    <h3 style={{ margin: '18px 0 8px' }}>Leave taken each month</h3>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12,1fr)', gap: 6, alignItems: 'end', height: 130 }}>
+      {MONTHS.map((l, i) => { const m = months.find((x: any) => x.month === i + 1) || {}; const parts: [number, string][] = [[m.used || 0, DOT.LEAVE[1]], [m.extra || 0, DOT.EXTRA[1]], [m.lop || 0, DOT.LOP[1]]]; const tot = parts.reduce((a, [v]) => a + v, 0);
+        return <div key={l} title={`${l}: ${n2(m.used || 0)} paid, ${m.extra || 0} extra, ${m.lop || 0} loss of pay`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
+          <span className="small" style={{ fontWeight: 600 }}>{tot ? n2(tot) : ''}</span>
+          <div style={{ width: '70%', display: 'flex', flexDirection: 'column-reverse', height: `${(tot / top) * 90}px`, borderRadius: 4, overflow: 'hidden' }}>{parts.map(([v, c], j) => v ? <div key={j} style={{ flex: v, background: c }} /> : null)}</div>
+          <span className="small muted">{l}</span></div>; })}
+    </div>
+    <h3 style={{ margin: '18px 0 8px' }}>Calendar {year}</h3>
+    <div className="row" style={{ gap: 12, flexWrap: 'wrap', marginBottom: 10 }}>{Object.entries(DOT).map(([k, [l, c]]) => <span key={k} className="small"><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: c, marginRight: 5 }} />{l}{k !== 'SUNDAY' ? ` (${count(k)})` : ''}</span>)}</div>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(190px,1fr))', gap: 14 }}>
+      {MONTHS.map((l, mi) => { const first = new Date(Date.UTC(year, mi, 1)).getUTCDay(); const days = new Date(Date.UTC(year, mi + 1, 0)).getUTCDate();
+        return <div key={l} className="card" style={{ padding: 10 }}><b className="small">{l}</b>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 2, marginTop: 6 }}>
+            {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => <span key={i} className="small muted" style={{ textAlign: 'center', fontSize: 10 }}>{d}</span>)}
+            {Array.from({ length: first }, (_, i) => <span key={'e' + i} />)}
+            {Array.from({ length: days }, (_, i) => { const k = `${year}-${String(mi + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`; const t = mark[k]; const sun = (first + i) % 7 === 0;
+              return <span key={k} title={names[k] || (sun ? 'Sunday' : '')} style={{ textAlign: 'center', fontSize: 11, lineHeight: '20px', borderRadius: 4, background: t ? DOT[t][1] : sun ? '#EEF1EF' : undefined, color: t ? '#fff' : sun ? '#9AA39D' : undefined, fontWeight: t ? 600 : 400 }}>{i + 1}</span>; })}
+          </div></div>; })}
+    </div>
+  </div>;
 }

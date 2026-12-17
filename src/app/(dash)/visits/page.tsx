@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { api, fmtDate, fmtTime } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
-import { Badge, Empty, Modal, SkeletonRows, useToast } from '@/components/ui';
+import { Badge, Empty, Modal, SkeletonRows, useToast, EmpLink } from '@/components/ui';
 
 const hours = (v: any) => { const m = Math.round((+new Date(v.toAt) - +new Date(v.fromAt)) / 60000); return `${Math.floor(m / 60)}h ${m % 60}m`; };
 
@@ -21,7 +21,7 @@ export default function Visits() {
       <select className="input" value={emp} onChange={e => setEmp(e.target.value)}><option value="">All employees</option>{emps.data?.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
     <div className="table-wrap"><table><thead><tr><th>Employee</th><th>Date</th><th>Hours</th><th>Client</th><th>Purpose</th><th>Status</th><th></th></tr></thead>
       <tbody>{list.loading && !list.data ? <SkeletonRows cols={7} /> : list.data?.length ? list.data.map(v => <tr key={v.id}>
-        <td><b style={{ fontWeight: 500 }}>{v.employee.name}</b> <span className="muted small">{v.employee.employeeCode}</span></td><td>{fmtDate(v.date)}</td>
+        <td><EmpLink id={v.employeeId} name={v.employee.name} /> <span className="muted small">{v.employee.employeeCode}</span></td><td>{fmtDate(v.date)}</td>
         <td>{fmtTime(v.fromAt)} – {fmtTime(v.toAt)} <span className="muted small">({hours(v)})</span></td><td style={{ fontWeight: 500 }}>{v.client}</td>
         <td style={{ whiteSpace: 'normal', maxWidth: 260 }}>{v.purpose || '–'}{v.adminNote && <div className="small muted">Note: {v.adminNote}</div>}</td><td><Badge v={v.status} /></td>
         <td>{v.status === 'PENDING' && <div className="row" style={{ gap: 4 }}><button className="btn sm" onClick={() => setDec({ v, status: 'APPROVED' })}><Check size={13} />Approve</button><button className="btn sm danger" onClick={() => setDec({ v, status: 'REJECTED' })}><X size={13} />Reject</button></div>}</td></tr>)

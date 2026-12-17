@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Check, X, Plus, Trash2, Pencil, Save, Star, BookOpen, PlusCircle } from 'lucide-react';
+import { Check, X, Plus, Trash2, Pencil, Save, Star, BookOpen, PlusCircle, BarChart3 } from 'lucide-react';
 import { api, fmtDate, fmtDT } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
-import { Badge, Empty, Field, Modal, SkeletonRows, useToast } from '@/components/ui';
-import { DayChips, SetBalanceModal, EmployeePolicyModal, PolicyModal, AdjustModal, LedgerModal, KindBadge, KIND_LABEL, n2, reqDays } from '@/components/leave';
+import { Badge, Empty, Field, Modal, SkeletonRows, useToast, EmpLink } from '@/components/ui';
+import { HolidaysTab } from '@/components/holidays';
+import { DayChips, SetBalanceModal, EmployeePolicyModal, PolicyModal, AdjustModal, LedgerModal, LeaveDashboard, KindBadge, KIND_LABEL, n2, reqDays } from '@/components/leave';
 
 export default function Leave() {
   const toast = useToast();
@@ -14,7 +15,7 @@ export default function Leave() {
   const types = useApi<any[]>('/leave/types'); const hols = useApi<any[]>('/leave/holidays'); const emps = useApi<any[]>('/employees');
   const policy = useApi<any>('/leave/policy'); const balances = useApi<any[]>('/leave/balances'); const pols = useApi<any[]>('/leave/policies');
   const [polM, setPolM] = useState<any>(null); const [adj, setAdj] = useState<any>(null); const [ledger, setLedger] = useState<any>(null); const [picked, setPicked] = useState<string[]>([]);
-  const [pol, setPol] = useState<any>(null);
+  const [pol, setPol] = useState<any>(null); const [dash, setDash] = useState<any>(null);
   const [m, setM] = useState<any>(null); const [dec, setDec] = useState<any>(null); const [empPol, setEmpPol] = useState<any>(null); const [setBal, setSetBal] = useState<any>(null);
   useEffect(() => { if (policy.data) setPol({ ...policy.data }); }, [policy.data]);
 
@@ -50,14 +51,14 @@ export default function Leave() {
 
   return (<>
     <div className="page-head"><h1>Leave Management</h1>
-      <div className="tabs">{[['types', 'Policies & balances'], ['requests', 'Requests'], ['holidays', 'Holidays'], ['reports', 'Reports']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k as any)}>{l}</button>)}</div></div>
+      <div className="tabs">{[['types', 'Policies & balances'], ['requests', 'Requests'], ['holidays', 'Holidays & events'], ['reports', 'Reports']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k as any)}>{l}</button>)}</div></div>
     {tab === 'requests' && <>
       <div className="filters"><select className="input" value={status} onChange={e => setStatus(e.target.value)}><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="CANCELLED">Cancelled</option><option value="">All</option></select>
         <select className="input" value={kind} onChange={e => setKind(e.target.value)}><option value="">All requests</option><option value="LEAVE">Leave</option><option value="EXTRA">Extra leave</option><option value="WFH">Work from home</option></select>
         <select className="input" value={emp} onChange={e => setEmp(e.target.value)}><option value="">All employees (history)</option>{emps.data?.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select>
         <span className="small muted">Red days are loss of pay.</span></div>
       <div className="table-wrap"><table><thead><tr><th>Employee</th><th>Request</th><th>Days</th><th>Paid / LOP</th><th>Reason</th><th>Status</th><th></th></tr></thead>
-        <tbody>{reqs.loading && !reqs.data ? <SkeletonRows cols={7} /> : reqs.data?.length ? reqs.data.map(r => <tr key={r.id}><td><b style={{ fontWeight: 500 }}>{r.employee.name}</b> <span className="muted small">{r.employee.employeeCode}</span><div className="small muted">{fmtDT(r.createdAt)}</div></td>
+        <tbody>{reqs.loading && !reqs.data ? <SkeletonRows cols={7} /> : reqs.data?.length ? reqs.data.map(r => <tr key={r.id}><td><EmpLink id={r.employeeId} name={r.employee.name} /> <button className="icon-btn" style={{ display: 'inline-flex', verticalAlign: 'middle' }} title="Leave dashboard" onClick={() => setDash({ id: r.employeeId, ...r.employee })}><BarChart3 size={14} /></button> <span className="muted small">{r.employee.employeeCode}</span><div className="small muted">{fmtDT(r.createdAt)}</div></td>
           <td><KindBadge r={r} />{r.leaveType && <div className="small">{r.leaveType.name}</div>}</td>
           <td style={{ whiteSpace: 'normal', maxWidth: 260 }}><DayChips r={r} /></td>
           <td>{r.kind === 'WFH' ? '–' : r.status === 'PENDING' && r.kind === 'EXTRA' ? <span className="muted small">You decide</span> : <>{r.paidDays} paid{r.lopDays > 0 && <> · <span className="lop">{r.lopDays} LOP</span></>}</>}</td>
@@ -70,7 +71,7 @@ export default function Leave() {
         <p className="small muted" style={{ marginBottom: 10 }}>Each employee follows one policy. Leave is added automatically at the start of every month (days per year ÷ 12, or your own amount), unused days carry forward if the policy says so, and the year starts fresh each January. Casual, sick and other reasons all come out of the same balance. Change one employee's values with <b>Edit</b> in the balances below.</p>
         <div className="table-wrap"><table><thead><tr><th>Policy</th><th>Days a year</th><th>Added each month</th><th>Monthly limit</th><th>Carry forward</th><th>Employees</th><th></th></tr></thead>
           <tbody>{pols.loading && !pols.data ? <SkeletonRows cols={7} rows={2} /> : pols.data?.map(x => <tr key={x.id}><td><b style={{ fontWeight: 500 }}>{x.name}</b> {x.isDefault && <span className="badge b-PRESENT">Default</span>}</td>
-            <td>{n2(x.yearly)}</td><td>{n2(x.monthlyAccrual)}{x.monthly == null && <span className="small muted"> (auto)</span>}</td><td>{x.monthlyLimit == null ? <span className="muted">No limit</span> : n2(x.monthlyLimit)}</td><td>{x.carryForward ? 'Yes' : 'No (lapses monthly)'}</td><td>{x.employees}</td>
+            <td>{n2(x.yearly)}</td><td>{n2(x.monthlyAccrual)}{x.monthly == null && <span className="small muted" title="Edit the policy to set the monthly number"> (not set)</span>}</td><td>{x.monthlyLimit == null ? <span className="muted">No limit</span> : n2(x.monthlyLimit)}</td><td>{x.carryForward ? 'Yes' : 'No (lapses monthly)'}</td><td>{x.employees}</td>
             <td><div className="row" style={{ gap: 4 }}><button className="btn sm" onClick={() => setPolM(x)}><Pencil size={13} />Edit</button>{!x.isDefault && <><button className="icon-btn" title="Make default" onClick={() => makeDefault(x)}><Star size={15} /></button><button className="icon-btn" title="Delete" style={{ color: 'var(--danger)' }} onClick={() => delPolicy(x)}><Trash2 size={15} /></button></>}</div></td></tr>)}</tbody></table></div>
         {pol && <label className="row small" style={{ marginTop: 10 }}><input type="checkbox" checked={!!pol.absentUsesLeave} onChange={e => saveAbsent(e.target.checked)} />Absent days take one leave from the year's balance; loss of pay only when nothing is left.</label>}
       </div>
@@ -78,7 +79,7 @@ export default function Leave() {
       <div className="card" style={{ marginBottom: 14 }}>
         <div className="card-head"><h2>Employee balances {year}</h2><div className="row" style={{ gap: 6 }}>{picked.length > 0 && <><span className="small muted">{picked.length} selected</span><select className="input" value="" onChange={e => assign(e.target.value)}><option value="">Move to policy…</option>{pols.data?.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></>}<span className="small muted">{custom.length} with their own changes</span></div></div>
         <div className="table-wrap"><table><thead><tr><th style={{ width: 28 }}><input type="checkbox" checked={!!balances.data?.length && picked.length === balances.data.filter(b => empById[b.employeeId]).length} onChange={e => setPicked(e.target.checked ? balances.data!.filter(b => empById[b.employeeId]).map(b => b.employeeId) : [])} /></th><th>Employee</th><th>Policy</th><th>This year's total</th><th>Used</th><th>Left this year</th><th>Left this month</th><th></th></tr></thead>
-          <tbody>{balances.loading && !balances.data ? <SkeletonRows cols={8} rows={3} /> : balances.data?.length ? balances.data.filter(b => empById[b.employeeId]).map(b => <tr key={b.employeeId}><td><input type="checkbox" checked={picked.includes(b.employeeId)} onChange={e => setPicked(e.target.checked ? [...picked, b.employeeId] : picked.filter(x => x !== b.employeeId))} /></td><td><b style={{ fontWeight: 500 }}>{empById[b.employeeId].name}</b> <span className="muted small">{empById[b.employeeId].employeeCode}</span></td>
+          <tbody>{balances.loading && !balances.data ? <SkeletonRows cols={8} rows={3} /> : balances.data?.length ? balances.data.filter(b => empById[b.employeeId]).map(b => <tr key={b.employeeId}><td><input type="checkbox" checked={picked.includes(b.employeeId)} onChange={e => setPicked(e.target.checked ? [...picked, b.employeeId] : picked.filter(x => x !== b.employeeId))} /></td><td><EmpLink id={b.employeeId} name={empById[b.employeeId].name} /> <button className="icon-btn" style={{ display: 'inline-flex', verticalAlign: 'middle' }} title="Leave dashboard: months and calendar" onClick={() => setDash(empById[b.employeeId])}><BarChart3 size={14} /></button> <span className="muted small">{empById[b.employeeId].employeeCode}</span></td>
             <td>{b.policyName}{b.custom && <div><span className="badge b-LEAVE">Own: {b.yearly}/yr, {b.monthly}/mo</span></div>}</td><td>{n2(b.entitled)}{b.entitled < b.yearly && <span className="small muted" title="Joined this year: leave builds up from the joining month"> of {b.yearly} (joined this year)</span>}</td><td>{n2(b.used)}</td><td><b>{n2(b.remainingYear)}</b></td><td><b>{n2(b.remainingThisMonth)}</b></td>
             <td><div className="row" style={{ gap: 4 }}><button className="btn sm" title="Give extra days or take days away, with a reason" onClick={() => setAdj(empById[b.employeeId])}><PlusCircle size={13} />Add / take</button><button className="btn sm" title="Set taken / remaining as it is today" onClick={() => setSetBal(empById[b.employeeId])}>Set balance</button><button className="icon-btn" title="Ledger: every credit and leave with the running balance" onClick={() => setLedger(empById[b.employeeId])}><BookOpen size={15} /></button><button className="icon-btn" title="Edit this employee's leave policy" onClick={() => setEmpPol(empById[b.employeeId])}><Pencil size={15} /></button></div></td></tr>) : <tr><td colSpan={8}><Empty text="No employees" /></td></tr>}</tbody></table></div>
       </div>
@@ -91,8 +92,8 @@ export default function Leave() {
           <button className="icon-btn" title="Delete" style={{ color: 'var(--danger)' }} onClick={async () => { if (!confirm(`Delete "${t.name}"?`)) return; try { await api(`/leave/types/${t.id}`, { method: 'DELETE' }); types.reload(); } catch (e: any) { toast(e.message, true); } }}><Trash2 size={12} /></button></span>) : <Empty text="No reasons yet" />}</div>
       </div></>}
     {tab === 'reports' && <LeaveReports />}
-    {tab === 'holidays' && <><div className="row" style={{ marginBottom: 10 }}><button className="btn primary" onClick={() => setM({ kind: 'holiday' })}><Plus size={15} />Add holiday</button><span className="muted small">{hols.data?.length ?? 0} holidays in {year}. Holidays and weekly offs are not counted as leave. Employees see this list in the app.</span></div>
-      <div className="table-wrap"><table><thead><tr><th>Date</th><th>Holiday</th><th></th></tr></thead><tbody>{hols.data?.length ? hols.data.map(h => <tr key={h.id}><td>{fmtDate(h.date)}</td><td>{h.name}</td><td><div className="row" style={{ gap: 4 }}><button className="icon-btn" title="Edit" onClick={() => setM({ kind: 'holiday', id: h.id, name: h.name, date: String(h.date).slice(0, 10) })}><Pencil size={15} /></button><button className="icon-btn" title="Delete" onClick={async () => { if (!confirm(`Delete ${h.name}?`)) return; await api(`/leave/holidays/${h.id}`, { method: 'DELETE' }); hols.reload(); }}><Trash2 size={15} /></button></div></td></tr>) : <tr><td colSpan={3}><Empty text="No holidays configured" /></td></tr>}</tbody></table></div></>}
+    {tab === 'holidays' && <HolidaysTab />}
+    {dash && <LeaveDashboard employee={dash} onClose={() => setDash(null)} />}
     {m && <Modal title={m.kind === 'type' ? (m.id ? 'Rename reason' : 'Add leave reason') : m.id ? 'Edit holiday' : 'Add holiday'} onClose={() => setM(null)} footer={<><button className="btn" onClick={() => setM(null)}>Cancel</button><button className="btn primary" disabled={!m.name || (m.kind === 'holiday' && !m.date)} onClick={save}>Save</button></>}>
       <div className="form"><Field label="Name"><input className="input" value={m.name || ''} placeholder={m.kind === 'type' ? 'e.g. Sick Leave' : ''} onChange={e => setM({ ...m, name: e.target.value })} /></Field>
         {m.kind === 'holiday' && <Field label="Date"><input className="input" type="date" value={m.date || ''} onChange={e => setM({ ...m, date: e.target.value })} /></Field>}</div>

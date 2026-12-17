@@ -2,19 +2,28 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutDashboard, Users, Radio, MonitorSmartphone, ClipboardList, CalendarDays, Plane, Clock, Building2, BarChart3, ShieldCheck, Bell, Settings, Briefcase, Menu, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { LayoutDashboard, Users, Radio, MonitorSmartphone, ClipboardList, CalendarDays, Plane, Clock, Building2, BarChart3, ShieldCheck, Bell, Settings, Briefcase, Menu, LogOut, PanelLeftClose, PanelLeftOpen, ChevronUp, ChevronDown, ArrowUpDown, RotateCcw } from 'lucide-react';
 import { api, fmtDT, getToken, setToken } from '@/lib/api';
 import { LiveProvider } from '@/lib/live';
 import { ToastProvider, useToast } from '@/components/ui';
 
 /** Menu item → permission section (undefined = every admin; Account Management shows "My logins" to everyone). */
 const SECTION_OF: Record<string, string> = { '/employees': 'employees', '/live': 'attendance', '/records': 'attendance', '/calendar': 'attendance', '/leave': 'leave', '/visits': 'visits', '/shifts': 'shifts', '/offices': 'offices', '/reports': 'reports', '/devices': 'devices', '/settings': 'settings' };
+// Default order: what admins use every day first, setup pages last. Each admin can rearrange it (saved in this browser).
 const NAV = [
-  ['/overview', 'Overview', LayoutDashboard], ['/employees', 'Employees', Users], ['/live', 'Live Attendance', Radio],
-  ['/records', 'Attendance Records', ClipboardList], ['/calendar', 'Attendance Calendar', CalendarDays], ['/leave', 'Leave Management', Plane], ['/visits', 'Client Visits', Briefcase],
-  ['/shifts', 'Shifts & Working Hours', Clock], ['/offices', 'Office Locations', Building2], ['/reports', 'Reports & Analytics', BarChart3],
-  ['/devices', 'Devices & Logins', MonitorSmartphone], ['/accounts', 'Account Management', ShieldCheck], ['/notifications', 'Notifications', Bell], ['/settings', 'Settings', Settings],
+  ['/overview', 'Overview', LayoutDashboard], ['/live', 'Live Attendance', Radio], ['/leave', 'Leave Management', Plane],
+  ['/records', 'Attendance Records', ClipboardList], ['/employees', 'Employees', Users], ['/calendar', 'Attendance Calendar', CalendarDays],
+  ['/visits', 'Client Visits', Briefcase], ['/reports', 'Reports & Analytics', BarChart3], ['/notifications', 'Notifications', Bell],
+  ['/devices', 'Devices & Logins', MonitorSmartphone], ['/shifts', 'Shifts & Working Hours', Clock], ['/offices', 'Office Locations', Building2],
+  ['/accounts', 'Account Management', ShieldCheck], ['/settings', 'Settings', Settings],
 ] as const;
+type NavItem = typeof NAV[number];
+const NAV_KEY = 'rva_nav_order';
+function ordered(order: string[] | null): NavItem[] {
+  if (!order) return [...NAV];
+  const by = Object.fromEntries(NAV.map(n => [n[0], n]));
+  return [...order.filter(h => by[h]).map(h => by[h]), ...NAV.filter(n => !order.includes(n[0]))];
+}
 
 function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname(); const router = useRouter(); const toast = useToast();
@@ -22,6 +31,10 @@ function Shell({ children }: { children: React.ReactNode }) {
   const [admin, setAdmin] = useState<any>(null); const [unread, setUnread] = useState(0);
   const [bell, setBell] = useState(false); const [items, setItems] = useState<any[]>([]);
   const ddRef = useRef<HTMLDivElement>(null);
+  const [nav, setNav] = useState<NavItem[]>([...NAV]); const [arrange, setArrange] = useState(false);
+  useEffect(() => { try { setNav(ordered(JSON.parse(localStorage.getItem(NAV_KEY) || 'null'))); } catch {} }, []);
+  const moveNav = (href: string, d: number) => setNav(list => { const i = list.findIndex(n => n[0] === href), j = i + d; if (j < 0 || j >= list.length) return list; const x = [...list]; [x[i], x[j]] = [x[j], x[i]]; localStorage.setItem(NAV_KEY, JSON.stringify(x.map(n => n[0]))); return x; });
+  const resetNav = () => { localStorage.removeItem(NAV_KEY); setNav([...NAV]); };
 
   useEffect(() => {
     if (!getToken()) return void router.replace('/login');
@@ -47,9 +60,12 @@ function Shell({ children }: { children: React.ReactNode }) {
         <aside className={`sidebar${collapsed ? ' collapsed' : ''}${open ? ' open' : ''}`}>
           <div className="brand"><img src="/icon.png" alt="" className="logo" /><span className="lbl">RarevoAtt</span></div>
           <nav className="nav">
-            {NAV.filter(([href]) => can(href as string)).map(([href, label, Icon]) => <Link key={href} href={href} className={path.startsWith(href) ? 'active' : ''} title={label}><Icon size={17} /><span className="lbl">{label}</span>{href === '/devices' && devReq > 0 && <span className="nav-count">{devReq}</span>}{counts[href] > 0 && <span className="nav-count">{counts[href]}</span>}</Link>)}
+            {arrange ? nav.filter(([href]) => can(href as string)).map(([href, label, Icon], i, arr) => <div key={href} className="row" style={{ gap: 2, padding: '4px 8px' }}><Icon size={15} /><span className="lbl small" style={{ flex: 1 }}>{label}</span><button className="icon-btn" disabled={i === 0} onClick={() => moveNav(href, -1)} title="Move up"><ChevronUp size={14} /></button><button className="icon-btn" disabled={i === arr.length - 1} onClick={() => moveNav(href, 1)} title="Move down"><ChevronDown size={14} /></button></div>)
+            : nav.filter(([href]) => can(href as string)).map(([href, label, Icon]) => <Link key={href} href={href} className={path.startsWith(href) ? 'active' : ''} title={label}><Icon size={17} /><span className="lbl">{label}</span>{href === '/devices' && devReq > 0 && <span className="nav-count">{devReq}</span>}{counts[href] > 0 && <span className="nav-count">{counts[href]}</span>}</Link>)}
           </nav>
           <div className="nav" style={{ flex: 'none', borderTop: '1px solid var(--border)' }}>
+            <a href="#" onClick={e => { e.preventDefault(); setArrange(a => !a); }} title="Change the order of the menu"><ArrowUpDown size={17} /><span className="lbl">{arrange ? 'Done arranging' : 'Arrange menu'}</span></a>
+            {arrange && <a href="#" onClick={e => { e.preventDefault(); resetNav(); }}><RotateCcw size={17} /><span className="lbl">Default order</span></a>}
             <a href="#" onClick={async () => { await api('/auth/logout', { method: 'POST', json: {} }).catch(() => {}); setToken(null); router.replace('/login'); }}><LogOut size={17} /><span className="lbl">Sign out</span></a>
           </div>
         </aside>

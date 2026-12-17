@@ -7,14 +7,15 @@ import { AdminAccess } from '@/components/admin-access';
 import { fmtDate, fmtMin, fmtTime } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Avatar, Badge, SkeletonRows } from '@/components/ui';
-import { LeaveOverview } from '@/components/leave';
+import { LeaveOverview, LeaveYearView } from '@/components/leave';
+import { HoursPanel } from '@/components/hours';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export default function EmployeeDashboard() {
   const { id } = useParams<{ id: string }>();
   const now = new Date();
-  const [year, setYear] = useState(now.getFullYear()); const [month, setMonth] = useState(now.getMonth() + 1); const [rules, setRules] = useState(false);
+  const [year, setYear] = useState(now.getFullYear()); const [month, setMonth] = useState(now.getMonth() + 1); const [rules, setRules] = useState(false); const [ly, setLy] = useState(now.getFullYear());
   const { data: d, loading, reload } = useApi<any>(`/employees/${id}/summary?year=${year}${month ? `&month=${month}` : ''}`, [year, month]);
   const e = d?.employee, c = d?.counts || {}, mn = d?.minutes || {};
   const period = month ? `${MONTHS[month - 1]} ${year}` : `Year ${year}`;
@@ -59,7 +60,8 @@ export default function EmployeeDashboard() {
 
     {rules && e && <RulesModal employee={e} onClose={() => setRules(false)} onSaved={reload} />}
     {e && <div style={{ marginTop: 14 }}><AdminAccess employee={e} /></div>}
-    <div className="card" style={{ marginTop: 14 }}><LeaveOverview employee={{ id, name: e?.name || '' }} /></div>
+    <div className="card" style={{ marginTop: 14 }}><HoursPanel employeeId={id} /></div>
+    <div className="card" style={{ marginTop: 14 }}><LeaveOverview employee={{ id, name: e?.name || '' }} expanded onYear={setLy} /><LeaveYearView employee={{ id }} year={ly} /></div>
 
     <div className="card" style={{ marginTop: 14 }}><div className="card-head"><h2>Daily attendance · {period}</h2><a className="btn sm" href={`/calendar?employee=${id}`}>Open calendar</a></div>
       <div className="table-wrap"><table><thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Worked</th><th>Break</th><th>Extra break</th><th>Exits</th><th>Late</th><th>Overtime</th></tr></thead><tbody>

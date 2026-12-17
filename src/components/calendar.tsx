@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, CheckSquare, X, Clock, Trash2, Undo2, MapPin } from 'lucide-react';
-import { api, fmtMin, fmtTime, photoUrl } from '@/lib/api';
+import { api, fmtMin, fmtTime, photoUrl, minH } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Badge, useToast } from './ui';
 
@@ -93,7 +93,7 @@ export function AttendanceCalendar({ data, month, setMonth, employeeId, onChange
         <h3 style={{ marginBottom: 10 }}>{new Date(sel + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })}</h3>
         {status(sel) ? <div style={{ display: 'grid', gap: 8 }}>
           <div className="row" style={{ gap: 6 }}><Badge v={status(sel)} />{r?.wfh && status(sel) !== 'WFH' && <Badge v="WFH" />}</div>
-          {[['Check-in', fmtTime(r?.checkIn)], ['Check-out', fmtTime(r?.checkOut)], ['Total working hours', fmtMin(r?.workMinutes)], ['Break', fmtMin(r?.breakMinutes)], ['Late by', r?.lateMinutes ? `${r.lateMinutes} min` : '–']].map(([l, v]) => <div key={l} className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">{l}</span><b className="small">{v}</b></div>)}
+          {[['Check-in', fmtTime(r?.checkIn)], ['Check-out', fmtTime(r?.checkOut)], ['Total working hours', minH(r?.workMinutes)], ['Break', fmtMin(r?.breakMinutes)], ['Late by', minH(r?.lateMinutes)]].map(([l, v]) => <div key={l} className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">{l}</span><b className="small">{v}</b></div>)}
           <div className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">Verification</span>{r?.verifyStatus ? <Badge v={r.verifyStatus} /> : <b className="small">–</b>}</div>
           {hol[sel] && <div className="small">Holiday: {hol[sel].name}</div>}{leaveOn(sel) && <div className="small">{leaveOn(sel).kind === 'WFH' ? 'Work from home' : `${leaveOn(sel).kind === 'EXTRA' ? 'Extra leave' : 'Leave'}: ${leaveOn(sel).leaveType?.name || 'Leave'}`}</div>}
           {changed(r) && <div className="small" style={{ color: '#2F7FC1' }}>Changed by admin{r.adjustments?.length ? ` · ${r.adjustments.length} time range${r.adjustments.length === 1 ? '' : 's'} marked worked` : ''}{r.adjustNote ? ` · "${r.adjustNote}"` : ''}</div>}
