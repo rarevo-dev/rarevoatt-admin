@@ -74,11 +74,11 @@ const Owed = ({ v }: { v: number }) => v < 0 ? <span className="lop" title="Used
 export function LeaveOverview({ employee }: { employee: { id: string; name: string } }) {
   const [year, setYear] = useState(new Date().getFullYear());
   const { data, loading, reload } = useApi<any>(`/leave/summary/${employee.id}?year=${year}`, [year]);
-  const [open, setOpen] = useState(false); const [edit, setEdit] = useState(false);
+  const [open, setOpen] = useState(false); const [edit, setEdit] = useState(false); const [ledger, setLedger] = useState(false); const [adj, setAdj] = useState(false);
   const p = data?.policy;
   return <div>
     <div className="card-head" style={{ marginBottom: 8 }}><h3>Leave {year}</h3>
-      <div className="row" style={{ gap: 4 }}><button className="btn sm" onClick={() => setEdit(true)}><Pencil size={13} />Leave policy</button><button className="btn sm" onClick={() => setYear(y => y - 1)}>‹</button><button className="btn sm" onClick={() => setYear(y => y + 1)}>›</button></div></div>
+      <div className="row" style={{ gap: 4 }}><button className="btn sm" onClick={() => setLedger(true)}>Ledger</button><button className="btn sm" onClick={() => setAdj(true)}>Adjust balance</button><button className="btn sm" onClick={() => setEdit(true)}><Pencil size={13} />Leave policy</button><button className="btn sm" onClick={() => setYear(y => y - 1)}>‹</button><button className="btn sm" onClick={() => setYear(y => y + 1)}>›</button></div></div>
     {loading && !data ? <div className="sk" /> : data && <>
       <p className="small muted" style={{ marginBottom: 8 }}>{p.yearly} days a year, {n2(p.monthlyAccrual)} added each month{p.monthlyLimit != null ? `, max ${p.monthlyLimit} a month` : ''}, carry forward {p.carryForward ? 'on' : 'off'}. {p.custom ? <b>Custom for this employee.</b> : 'Company policy.'}{data.entitled < p.yearly ? ` ${n2(data.entitled)} this year (joined mid-year).` : ''}</p>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(130px,1fr))', marginBottom: 10 }}>
@@ -92,5 +92,43 @@ export function LeaveOverview({ employee }: { employee: { id: string; name: stri
         <tbody>{data.months.map((m: any) => <tr key={m.month} style={m.month === data.currentMonth ? { background: 'var(--primary-light)' } : undefined}><td>{MONTHS[m.month - 1]}</td><td>{m.accrued}</td><td><Owed v={m.carriedIn} /></td><td>{m.usable}</td><td>{m.used || '–'}</td><td><b>{m.remaining}</b></td><td>{m.extra || '–'}</td><td>{m.wfh || '–'}</td><td className={m.lop ? 'lop' : ''}>{m.lop || '–'}</td><td>{p.carryForward || m.carriedOut < 0 ? <Owed v={m.carriedOut} /> : m.lapsed}</td></tr>)}</tbody></table></div>}
     </>}
     {edit && <EmployeePolicyModal employee={employee} onClose={() => setEdit(false)} onSaved={reload} />}
+    {ledger && <LedgerModal employee={employee} year={year} onClose={() => setLedger(false)} />}
+    {adj && <AdjustModal employee={employee} year={year} onClose={() => setAdj(false)} onSaved={reload} />}
   </div>;
+}
+
+const KIND: Record<string, [string, string]> = { CREDIT: ['Credit', '#16845B'], ADJUST: ['Adjusted', '#2F7FC1'], LEAVE: ['Leave', '#3B5FA8'], ABSENT: ['Absent', '#DC5555'], LOP: ['Loss of pay', '#DC5555'], EXTRA: ['Extra (paid)', '#1F6E8C'], LAPSE: ['Lapsed', '#77817A'], YEAR_END: ['Year end', '#77817A'] };
+
+/** Every credit and deduction of a year, with the running balance. */
+export function LedgerModal({ employee, year, onClose }: { employee: { id: string; name: string }; year: number; onClose: () => void }) {
+  const { data } = useApi<any>(`/leave/ledger/${employee.id}?year=${year}`);
+  return <Modal wide title={`Leave ledger ${year}: ${employee.name}`} onClose={onClose}>
+    {!data ? <div className="sk" /> : <>
+      <p className="small muted" style={{ marginBottom: 8 }}>{data.policy.yearly} days a year, credited monthly. Balance now: <b>{n2(data.balance)}</b>. Waiting and rejected requests are not here; they never change the balance.</p>
+      <div className="table-wrap" style={{ maxHeight: 460, overflow: 'auto' }}><table><thead><tr><th>Date</th><th>Entry</th><th>Details</th><th style={{ textAlign: 'right' }}>Days</th><th style={{ textAlign: 'right' }}>Balance</th></tr></thead>
+        <tbody>{data.lines.length ? data.lines.map((l: any, i: number) => { const [k, c] = KIND[l.kind] || [l.kind, '#77817A']; return <tr key={i}><td>{day(l.date)}</td><td><span className="badge" style={{ background: c + '1A', color: c }}>{k}</span></td><td style={{ whiteSpace: 'normal' }}>{l.label}</td>
+          <td style={{ textAlign: 'right', color: l.days < 0 ? 'var(--danger)' : l.days > 0 ? 'var(--primary-dark)' : undefined }}>{l.days > 0 ? '+' : ''}{n2(l.days)}</td><td style={{ textAlign: 'right' }}><b>{n2(l.balance)}</b></td></tr>; })
+          : <tr><td colSpan={5} className="muted">Nothing yet</td></tr>}</tbody></table></div>
+    </>}
+  </Modal>;
+}
+
+/** Add or take leave days by hand, with a required reason. */
+export function AdjustModal({ employee, year, onClose, onSaved }: { employee: { id: string; name: string }; year: number; onClose: () => void; onSaved?: () => void }) {
+  const toast = useToast();
+  const list = useApi<any[]>(`/leave/adjustments/${employee.id}?year=${year}`);
+  const [days, setDays] = useState(''); const [reason, setReason] = useState(''); const [month, setMonth] = useState(year === new Date().getFullYear() ? new Date().getMonth() + 1 : 12);
+  async function save() {
+    try { await api(`/leave/adjustments/${employee.id}`, { method: 'POST', json: { days: +days, reason, year, month } }); toast('Leave balance changed'); setDays(''); setReason(''); list.reload(); onSaved?.(); } catch (e: any) { toast(e.message, true); }
+  }
+  async function remove(id: string) { if (!confirm('Remove this change?')) return; try { await api(`/leave/adjustments/${id}`, { method: 'DELETE' }); list.reload(); onSaved?.(); } catch (e: any) { toast(e.message, true); } }
+  return <Modal title={`Adjust leave: ${employee.name}`} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Close</button><button className="btn primary" disabled={!+days || reason.trim().length < 3} onClick={save}>Save change</button></>}>
+    <div className="form">
+      <Field label="Days (+ to add, - to take)"><input className="input" type="number" step={0.5} placeholder="e.g. 2 or -1" value={days} onChange={e => setDays(e.target.value)} /></Field>
+      <Field label="Counts in"><select className="input" value={month} onChange={e => setMonth(+e.target.value)}>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m} {year}</option>)}</select></Field>
+      <Field label="Reason (required, the employee sees it)" full><input className="input" value={reason} placeholder="e.g. Worked on Sunday 14 Dec" onChange={e => setReason(e.target.value)} /></Field>
+    </div>
+    {list.data?.length ? <div style={{ marginTop: 12 }}><h3 style={{ marginBottom: 6 }}>Changes in {year}</h3>
+      {list.data.map(a => <div key={a.id} className="row small" style={{ justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid var(--border)' }}><span><b style={{ color: a.days < 0 ? 'var(--danger)' : 'var(--primary-dark)' }}>{a.days > 0 ? '+' : ''}{a.days}</b> · {MONTHS[a.month - 1]} · {a.reason}</span><button className="btn sm" onClick={() => remove(a.id)}>Remove</button></div>)}</div> : null}
+  </Modal>;
 }
