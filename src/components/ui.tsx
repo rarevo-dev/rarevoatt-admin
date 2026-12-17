@@ -15,7 +15,9 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
   );
 }
 
-export const Badge = ({ v, label }: { v?: string | null; label?: string }) => <span className={`badge b-${v}`}>{label || (v === 'WFH' ? 'WFH' : v === 'UNVERIFIED' ? 'Not verified' : (v || '').replace('_', ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase()))}</span>;
+export const Badge = ({ v, label }: { v?: string | null; label?: string }) => v === 'LATE' && !label
+  ? <span className="badge b-PRESENT" title="Came late">Present<i style={{ display: 'inline-block', width: 7, height: 7, borderRadius: 7, background: '#E6A23C', marginLeft: 5, verticalAlign: 'middle' }} /></span>
+  : <span className={`badge b-${v}`}>{label || (v === 'WFH' ? 'WFH' : v === 'UNVERIFIED' ? 'Not verified' : (v || '').replace('_', ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase()))}</span>;
 
 export const Field = ({ label, children, full }: { label: string; children: ReactNode; full?: boolean }) => <div className={`field${full ? ' full' : ''}`}><label>{label}</label>{children}</div>;
 
