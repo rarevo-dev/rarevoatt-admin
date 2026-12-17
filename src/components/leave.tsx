@@ -74,11 +74,11 @@ const Owed = ({ v }: { v: number }) => v < 0 ? <span className="lop" title="Used
 export function LeaveOverview({ employee }: { employee: { id: string; name: string } }) {
   const [year, setYear] = useState(new Date().getFullYear());
   const { data, loading, reload } = useApi<any>(`/leave/summary/${employee.id}?year=${year}`, [year]);
-  const [open, setOpen] = useState(false); const [edit, setEdit] = useState(false); const [ledger, setLedger] = useState(false); const [adj, setAdj] = useState(false);
+  const [open, setOpen] = useState(false); const [edit, setEdit] = useState(false); const [ledger, setLedger] = useState(false); const [adj, setAdj] = useState(false); const [setB, setSetB] = useState(false);
   const p = data?.policy;
   return <div>
     <div className="card-head" style={{ marginBottom: 8 }}><h3>Leave {year}</h3>
-      <div className="row" style={{ gap: 4 }}><button className="btn sm" onClick={() => setLedger(true)}>Ledger</button><button className="btn sm" onClick={() => setAdj(true)}>Adjust balance</button><button className="btn sm" onClick={() => setEdit(true)}><Pencil size={13} />Leave policy</button><button className="btn sm" onClick={() => setYear(y => y - 1)}>‹</button><button className="btn sm" onClick={() => setYear(y => y + 1)}>›</button></div></div>
+      <div className="row" style={{ gap: 4 }}><button className="btn sm" onClick={() => setLedger(true)}>Ledger</button><button className="btn sm" onClick={() => setSetB(true)}>Set balance</button><button className="btn sm" onClick={() => setAdj(true)}>Adjust</button><button className="btn sm" onClick={() => setEdit(true)}><Pencil size={13} />Leave policy</button><button className="btn sm" onClick={() => setYear(y => y - 1)}>‹</button><button className="btn sm" onClick={() => setYear(y => y + 1)}>›</button></div></div>
     {loading && !data ? <div className="sk" /> : data && <>
       <p className="small muted" style={{ marginBottom: 8 }}>{p.yearly} days a year, {n2(p.monthlyAccrual)} added each month{p.monthlyLimit != null ? `, max ${p.monthlyLimit} a month` : ''}, carry forward {p.carryForward ? 'on' : 'off'}. {p.custom ? <b>Custom for this employee.</b> : 'Company policy.'}{data.entitled < p.yearly ? ` ${n2(data.entitled)} this year (joined mid-year).` : ''}</p>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(130px,1fr))', marginBottom: 10 }}>
@@ -93,11 +93,12 @@ export function LeaveOverview({ employee }: { employee: { id: string; name: stri
     </>}
     {edit && <EmployeePolicyModal employee={employee} onClose={() => setEdit(false)} onSaved={reload} />}
     {ledger && <LedgerModal employee={employee} year={year} onClose={() => setLedger(false)} />}
+    {setB && <SetBalanceModal employee={employee} onClose={() => setSetB(false)} onSaved={reload} />}
     {adj && <AdjustModal employee={employee} year={year} onClose={() => setAdj(false)} onSaved={reload} />}
   </div>;
 }
 
-const KIND: Record<string, [string, string]> = { CREDIT: ['Credit', '#16845B'], ADJUST: ['Adjusted', '#2F7FC1'], LEAVE: ['Leave', '#3B5FA8'], ABSENT: ['Absent', '#DC5555'], LOP: ['Loss of pay', '#DC5555'], EXTRA: ['Extra (paid)', '#1F6E8C'], LAPSE: ['Lapsed', '#77817A'], YEAR_END: ['Year end', '#77817A'] };
+const KIND: Record<string, [string, string]> = { CREDIT: ['Credit', '#16845B'], ADJUST: ['Adjusted', '#2F7FC1'], TAKEN: ['Taken (set)', '#3B5FA8'], LEAVE: ['Leave', '#3B5FA8'], ABSENT: ['Absent', '#DC5555'], LOP: ['Loss of pay', '#DC5555'], EXTRA: ['Extra (paid)', '#1F6E8C'], LAPSE: ['Lapsed', '#77817A'], YEAR_END: ['Year end', '#77817A'] };
 
 /** Every credit and deduction of a year, with the running balance. */
 export function LedgerModal({ employee, year, onClose }: { employee: { id: string; name: string }; year: number; onClose: () => void }) {
@@ -129,6 +130,34 @@ export function AdjustModal({ employee, year, onClose, onSaved }: { employee: { 
       <Field label="Reason (required, the employee sees it)" full><input className="input" value={reason} placeholder="e.g. Worked on Sunday 14 Dec" onChange={e => setReason(e.target.value)} /></Field>
     </div>
     {list.data?.length ? <div style={{ marginTop: 12 }}><h3 style={{ marginBottom: 6 }}>Changes in {year}</h3>
-      {list.data.map(a => <div key={a.id} className="row small" style={{ justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid var(--border)' }}><span><b style={{ color: a.days < 0 ? 'var(--danger)' : 'var(--primary-dark)' }}>{a.days > 0 ? '+' : ''}{a.days}</b> · {MONTHS[a.month - 1]} · {a.reason}</span><button className="btn sm" onClick={() => remove(a.id)}>Remove</button></div>)}</div> : null}
+      {list.data.map(a => <div key={a.id} className="row small" style={{ justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid var(--border)' }}><span>{a.kind === 'TAKEN' ? <b>Taken {a.days > 0 ? '+' : ''}{a.days}</b> : <b style={{ color: a.days < 0 ? 'var(--danger)' : 'var(--primary-dark)' }}>{a.days > 0 ? '+' : ''}{a.days}</b>} · {MONTHS[a.month - 1]} · {a.reason}</span><button className="btn sm" onClick={() => remove(a.id)}>Remove</button></div>)}</div> : null}
+  </Modal>;
+}
+
+/**
+ * Set an employee's leave as it is today: taken so far this year and remaining now.
+ * From then on monthly credits add and approved leave / absent days are taken from it.
+ */
+export function SetBalanceModal({ employee, onClose, onSaved }: { employee: { id: string; name: string }; onClose: () => void; onSaved?: () => void }) {
+  const toast = useToast();
+  const year = new Date().getFullYear();
+  const { data } = useApi<any>(`/leave/summary/${employee.id}?year=${year}`);
+  const [remaining, setRemaining] = useState(''); const [taken, setTaken] = useState(''); const [reason, setReason] = useState('');
+  useEffect(() => { if (data) { setRemaining(n2(data.remainingYear)); setTaken(n2(data.used)); } }, [data]);
+  async function save() {
+    try {
+      const r = await api(`/leave/set-balance/${employee.id}`, { method: 'POST', json: { remaining: +remaining, taken: taken === '' ? null : +taken, reason: reason || undefined } });
+      toast(`Saved: ${n2(r.used)} taken, ${n2(r.remainingYear)} remaining`); onSaved?.(); onClose();
+    } catch (e: any) { toast(e.message, true); }
+  }
+  return <Modal title={`Set leave balance: ${employee.name}`} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={remaining === '' || !data} onClick={save}>Save</button></>}>
+    {!data ? <div className="sk" /> : <>
+      <p className="small muted" style={{ marginBottom: 10 }}>Now: {n2(data.used)} taken, {n2(data.remainingYear)} remaining this year. Enter what it should be today. From then on {n2(data.policy.monthlyAccrual)} is added every month and approved leave or absent days are taken from it. Saved in the ledger with your reason.</p>
+      <div className="form">
+        <Field label={`Taken so far in ${year}`}><input className="input" type="number" min={0} step={0.5} value={taken} onChange={e => setTaken(e.target.value)} /></Field>
+        <Field label="Remaining now"><input className="input" type="number" min={0} step={0.5} value={remaining} onChange={e => setRemaining(e.target.value)} /></Field>
+        <Field label="Reason (optional, the employee sees it)" full><input className="input" placeholder="e.g. Balance from the old register" value={reason} onChange={e => setReason(e.target.value)} /></Field>
+      </div>
+    </>}
   </Modal>;
 }

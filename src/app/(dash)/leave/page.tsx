@@ -4,7 +4,7 @@ import { Check, X, Plus, Trash2, Pencil, Save } from 'lucide-react';
 import { api, fmtDate, fmtDT } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Badge, Empty, Field, Modal, SkeletonRows, useToast } from '@/components/ui';
-import { DayChips, EmployeePolicyModal, KindBadge, KIND_LABEL, PolicyFields, n2, policyBody, reqDays } from '@/components/leave';
+import { DayChips, SetBalanceModal, EmployeePolicyModal, KindBadge, KIND_LABEL, PolicyFields, n2, policyBody, reqDays } from '@/components/leave';
 
 export default function Leave() {
   const toast = useToast();
@@ -14,7 +14,7 @@ export default function Leave() {
   const types = useApi<any[]>('/leave/types'); const hols = useApi<any[]>('/leave/holidays'); const emps = useApi<any[]>('/employees');
   const policy = useApi<any>('/leave/policy'); const balances = useApi<any[]>('/leave/balances');
   const [pol, setPol] = useState<any>(null);
-  const [m, setM] = useState<any>(null); const [dec, setDec] = useState<any>(null); const [empPol, setEmpPol] = useState<any>(null);
+  const [m, setM] = useState<any>(null); const [dec, setDec] = useState<any>(null); const [empPol, setEmpPol] = useState<any>(null); const [setBal, setSetBal] = useState<any>(null);
   useEffect(() => { if (policy.data) setPol({ ...policy.data }); }, [policy.data]);
 
   async function decide() {
@@ -65,7 +65,7 @@ export default function Leave() {
         <div className="table-wrap"><table><thead><tr><th>Employee</th><th>Policy</th><th>This year's total</th><th>Used</th><th>Left this year</th><th>Left this month</th><th></th></tr></thead>
           <tbody>{balances.loading && !balances.data ? <SkeletonRows cols={7} rows={3} /> : balances.data?.length ? balances.data.filter(b => empById[b.employeeId]).map(b => <tr key={b.employeeId}><td><b style={{ fontWeight: 500 }}>{empById[b.employeeId].name}</b> <span className="muted small">{empById[b.employeeId].employeeCode}</span></td>
             <td>{b.custom ? <span className="badge b-LEAVE">Custom: {b.yearly}/yr, {b.monthly}/mo</span> : <span className="muted small">Company</span>}</td><td>{n2(b.entitled)}{b.entitled < b.yearly && <span className="small muted" title="Joined this year: leave builds up from the joining month"> of {b.yearly} (joined this year)</span>}</td><td>{n2(b.used)}</td><td><b>{n2(b.remainingYear)}</b></td><td><b>{n2(b.remainingThisMonth)}</b></td>
-            <td><button className="icon-btn" title="Edit this employee's leave policy" onClick={() => setEmpPol(empById[b.employeeId])}><Pencil size={15} /></button></td></tr>) : <tr><td colSpan={7}><Empty text="No employees" /></td></tr>}</tbody></table></div>
+            <td><div className="row" style={{ gap: 4 }}><button className="btn sm" title="Set taken / remaining as it is today" onClick={() => setSetBal(empById[b.employeeId])}>Set balance</button><button className="icon-btn" title="Edit this employee's leave policy" onClick={() => setEmpPol(empById[b.employeeId])}><Pencil size={15} /></button></div></td></tr>) : <tr><td colSpan={7}><Empty text="No employees" /></td></tr>}</tbody></table></div>
       </div>
 
       <div className="card">
@@ -82,6 +82,7 @@ export default function Leave() {
       <div className="form"><Field label="Name"><input className="input" value={m.name || ''} placeholder={m.kind === 'type' ? 'e.g. Sick Leave' : ''} onChange={e => setM({ ...m, name: e.target.value })} /></Field>
         {m.kind === 'holiday' && <Field label="Date"><input className="input" type="date" value={m.date || ''} onChange={e => setM({ ...m, date: e.target.value })} /></Field>}</div>
     </Modal>}
+    {setBal && <SetBalanceModal employee={setBal} onClose={() => setSetBal(null)} onSaved={balances.reload} />}
     {empPol && <EmployeePolicyModal employee={empPol} onClose={() => setEmpPol(null)} onSaved={balances.reload} />}
     {dec && <Modal title={`${dec.status === 'APPROVED' ? 'Approve' : 'Reject'} ${KIND_LABEL[dec.r.kind].toLowerCase()}`} onClose={() => setDec(null)} footer={<><button className="btn" onClick={() => setDec(null)}>Cancel</button><button className={`btn ${dec.status === 'APPROVED' ? 'primary' : 'danger'}`} onClick={decide}>{dec.status === 'APPROVED' ? 'Approve' : 'Reject'}</button></>}>
       <p style={{ marginBottom: 8 }}><b>{dec.r.employee.name}</b>: {KIND_LABEL[dec.r.kind]}{dec.r.leaveType ? ` (${dec.r.leaveType.name})` : ''}, {reqDays(dec.r).length} day(s).</p>
