@@ -141,3 +141,4 @@ tr:last-child td{border-bottom:none}tbody tr:hover{background:#FBFCFB}
 
 /* Nine stat boxes: one row on wide screens, three rows of three otherwise (never a half-empty row). */
 .stat9{grid-template-columns:repeat(9,1fr)}@media (max-width:1500px){.stat9{grid-template-columns:repeat(3,1fr)}}
+.g2>*,.g3>*,.stats>*{min-width:0}

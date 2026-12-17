@@ -4,6 +4,7 @@ import { useApi } from '@/lib/hooks';
 import { minH } from '@/lib/api';
 
 const PERIODS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']] as const;
+const hm = (m: number) => (!m ? '0h' : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`);
 const iso = (d: Date) => new Date(+d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 
 /** An employee's hours: day / week / month / year, totals, office time, averages and a bar per day (per month). */
@@ -16,15 +17,17 @@ export function HoursPanel({ employeeId }: { employeeId: string }) {
   const title = !d ? '…' : period === 'day' ? fmt(d.from, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : period === 'week' ? `${fmt(d.from, { day: 'numeric', month: 'short' })} – ${fmt(d.to, { day: 'numeric', month: 'short' })}` : period === 'month' ? fmt(d.from, { month: 'long', year: 'numeric' }) : d.from.slice(0, 4);
   const top = Math.max(1, ...(d?.buckets || []).map((b: any) => b.office));
   return <div>
-    <div className="card-head" style={{ marginBottom: 8, flexWrap: 'wrap', gap: 8 }}><h3>Hours worked</h3>
-      <div className="row" style={{ gap: 4 }}>
+    <div className="card-head" style={{ marginBottom: 8, flexWrap: 'wrap', gap: 8, minWidth: 0 }}><h3>Hours worked</h3>
+      <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
         <div className="tabs">{PERIODS.map(([k, l]) => <button key={k} className={period === k ? 'on' : ''} onClick={() => { setPeriod(k); setRef(new Date()); }}>{l}</button>)}</div>
         <button className="btn sm" onClick={() => move(-1)}>‹</button><b className="small" style={{ minWidth: 130, textAlign: 'center' }}>{title}</b><button className="btn sm" onClick={() => move(1)}>›</button>
       </div></div>
     {d && <>
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))', marginBottom: 12 }}>
-        {([['Total worked', minH(d.totalWork), 'var(--primary-dark)'], ['Total office time', minH(d.totalOffice)], ['Average worked / day', minH(d.avgWork)], ['Average office / day', minH(d.avgOffice)], ['Days worked', d.days], ['Late days', d.lateDays, d.lateDays ? 'var(--warning, #E6A23C)' : undefined], ['Over full day', minH(d.overtime)], ['Breaks', minH(d.breaks)]] as [string, any, string?][]).map(([l, v, c]) =>
-          <div key={l} className="card stat" style={{ padding: 10 }}><span className="small muted">{l}</span><span className="v" style={{ fontSize: 16, color: c }}>{v}</span></div>)}
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(4,minmax(0,1fr))', marginBottom: 12 }}>
+        {([['Total worked', d.totalWork, 'var(--primary-dark)'], ['Total office time', d.totalOffice], ['Average worked / day', d.avgWork], ['Average office / day', d.avgOffice], ['Days worked', d.days, undefined, true], ['Late days', d.lateDays, d.lateDays ? '#B45309' : undefined, true], ['Over full day', d.overtime], ['Breaks', d.breaks]] as [string, number, string?, boolean?][]).map(([l, v, c, count]) =>
+          <div key={l} className="card stat" style={{ padding: 10, gap: 2, minWidth: 0 }}><span className="small muted" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l}</span>
+            <span className="v" style={{ fontSize: 18, color: c, whiteSpace: 'nowrap' }}>{count ? v : hm(v)}</span>
+            <span className="small muted" style={{ whiteSpace: 'nowrap' }}>{count ? (l === 'Days worked' ? 'days' : 'days late') : v ? `${v} min` : ' '}</span></div>)}
       </div>
       {period !== 'day' && <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 150, padding: '0 2px' }}>
         {d.buckets.map((b: any) => <div key={b.key} title={`${b.label}: worked ${minH(b.work)}, in office ${minH(b.office)}`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
