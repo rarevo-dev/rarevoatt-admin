@@ -245,3 +245,56 @@ export function LeaveYearView({ employee, year }: { employee: { id: string }; ye
     </div>
   </div>;
 }
+
+/**
+ * Master edit of one employee's leave: set taken / remaining, add, edit or delete every change, and the policy.
+ * Balances are recalculated at once (monthly credits and approved leave continue from there).
+ */
+export function LeaveEditModal({ employee, onClose, onSaved, onPolicy }: { employee: { id: string; name: string }; onClose: () => void; onSaved?: () => void; onPolicy?: () => void }) {
+  const toast = useToast();
+  const year = new Date().getFullYear(), MON = MONTHS;
+  const sum = useApi<any>(`/leave/summary/${employee.id}?year=${year}`);
+  const list = useApi<any[]>(`/leave/adjustments/${employee.id}?year=${year}`);
+  const [taken, setTaken] = useState(''); const [remaining, setRemaining] = useState(''); const [why, setWhy] = useState('');
+  const [rows, setRows] = useState<Record<string, any>>({});
+  const [add, setAdd] = useState<any>({ days: '', month: new Date().getMonth() + 1, reason: '' });
+  useEffect(() => { if (sum.data) { setTaken(n2(sum.data.used)); setRemaining(n2(sum.data.remainingYear)); } }, [sum.data]);
+  useEffect(() => { if (list.data) setRows(Object.fromEntries(list.data.map(a => [a.id, { days: String(a.days), month: a.month, reason: a.reason }]))); }, [list.data]);
+  const refresh = () => { sum.reload(); list.reload(); onSaved?.(); };
+  const run = async (fn: () => Promise<any>, ok: string) => { try { await fn(); toast(ok); refresh(); } catch (e: any) { toast(e.message, true); } };
+  const s = sum.data;
+  return <Modal wide title={`Edit leave: ${employee.name}`} onClose={onClose} footer={<button className="btn primary" onClick={onClose}>Done</button>}>
+    {!s ? <div className="sk" /> : <>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(120px,1fr))', marginBottom: 12 }}>
+        {([['Credited so far', s.entitled], ['Taken', s.used], ['Left this year', s.remainingYear], ['Left this month', s.remainingThisMonth]] as [string, number][]).map(([l, v]) =>
+          <div key={l} className="card stat" style={{ padding: 10 }}><span className="small muted">{l}</span><span className="v" style={{ fontSize: 18 }}><Bal v={v} /></span></div>)}
+      </div>
+      <p className="small muted" style={{ marginBottom: 12 }}>Policy: <b>{s.policyName || 'Company policy'}</b> · {s.policy.yearly} days a year, {n2(s.policy.monthlyAccrual)} a month{s.policy.allowNegative ? ', negative balance allowed' : ', beyond the balance = loss of pay'}. {onPolicy && <button className="btn sm" onClick={onPolicy}>Change policy</button>}</p>
+
+      <h3 style={{ marginBottom: 6 }}>Set balance as it is today</h3>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+        <label className="small">Taken in {year} <input className="input" style={{ width: 90 }} type="number" step={0.5} min={0} value={taken} onChange={e => setTaken(e.target.value)} /></label>
+        <label className="small">Remaining now <input className="input" style={{ width: 90 }} type="number" step={0.5} value={remaining} onChange={e => setRemaining(e.target.value)} /></label>
+        <input className="input" style={{ flex: '1 1 200px' }} placeholder="Reason (optional)" value={why} onChange={e => setWhy(e.target.value)} />
+        <button className="btn primary" disabled={remaining === ''} onClick={() => run(() => api(`/leave/set-balance/${employee.id}`, { method: 'POST', json: { remaining: +remaining, taken: taken === '' ? null : +taken, reason: why || undefined } }), 'Balance set')}>Save balance</button>
+      </div>
+
+      <h3 style={{ marginBottom: 6 }}>Changes by admin in {year}</h3>
+      <div className="table-wrap"><table><thead><tr><th>Kind</th><th>Days (+ add / - take)</th><th>Counts in</th><th>Reason</th><th></th></tr></thead><tbody>
+        {(list.data || []).map(a => { const r = rows[a.id] || {}; return <tr key={a.id}>
+          <td><span className={`badge b-${a.kind === 'TAKEN' ? 'LEAVE' : 'PRESENT'}`}>{a.kind === 'TAKEN' ? 'Taken (set)' : 'Added / taken'}</span></td>
+          <td><input className="input" style={{ width: 90 }} type="number" step={0.5} value={r.days ?? ''} onChange={e => setRows({ ...rows, [a.id]: { ...r, days: e.target.value } })} /></td>
+          <td><select className="input" value={r.month} onChange={e => setRows({ ...rows, [a.id]: { ...r, month: +e.target.value } })}>{MON.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></td>
+          <td><input className="input" value={r.reason ?? ''} onChange={e => setRows({ ...rows, [a.id]: { ...r, reason: e.target.value } })} /></td>
+          <td><div className="row" style={{ gap: 4 }}><button className="btn sm" onClick={() => run(() => api(`/leave/adjustments/${a.id}`, { method: 'PATCH', json: { days: +r.days, month: r.month, reason: r.reason } }), 'Change saved')}>Save</button>
+            <button className="btn sm danger" onClick={() => { if (confirm('Delete this change? The balance is recalculated without it.')) run(() => api(`/leave/adjustments/${a.id}`, { method: 'DELETE' }), 'Change deleted'); }}>Delete</button></div></td></tr>; })}
+        <tr style={{ background: 'var(--bg)' }}><td className="small muted">New</td>
+          <td><input className="input" style={{ width: 90 }} type="number" step={0.5} placeholder="e.g. 2 or -1" value={add.days} onChange={e => setAdd({ ...add, days: e.target.value })} /></td>
+          <td><select className="input" value={add.month} onChange={e => setAdd({ ...add, month: +e.target.value })}>{MON.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></td>
+          <td><input className="input" placeholder="Reason (required)" value={add.reason} onChange={e => setAdd({ ...add, reason: e.target.value })} /></td>
+          <td><button className="btn sm primary" disabled={!+add.days || add.reason.trim().length < 3} onClick={() => run(async () => { await api(`/leave/adjustments/${employee.id}`, { method: 'POST', json: { days: +add.days, reason: add.reason, year, month: add.month } }); setAdd({ days: '', month: add.month, reason: '' }); }, 'Change added')}>Add</button></td></tr>
+      </tbody></table></div>
+      <p className="small muted" style={{ marginTop: 8 }}>Every save, edit and delete is recorded in the activity log. Monthly credits and approved leave continue from the new balance.</p>
+    </>}
+  </Modal>;
+}
