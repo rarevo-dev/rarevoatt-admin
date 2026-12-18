@@ -1,12 +1,13 @@
 'use client';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Users, UserCheck, UserX, Plane, Search, ArrowLeft, CalendarDays, BarChart3 } from 'lucide-react';
+import { Users, UserCheck, UserX, Plane, Search, ArrowLeft, CalendarDays, BarChart3, AlarmClock } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { useLive } from '@/lib/live';
 import { AttendanceCalendar } from '@/components/calendar';
 import { MonthGrid, YearGrid } from '@/components/attendance-grids';
+import { LateGrid } from '@/components/late-grid';
 import { MonthReport } from '@/components/month-report';
 
 const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -37,7 +38,7 @@ function Cal() {
   const [month, setMonth] = useState(todayIST().slice(0, 7));
   const cal = useApi<any>(emp ? `/attendance/calendar/${emp}?month=${month}` : null, [emp, month]);
   const { tick } = useLive(); useEffect(() => { if (tick && emp) cal.reload(); }, [tick]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [view, setView] = useState<'month' | 'year'>('month'); // all employees
+  const [view, setView] = useState<'month' | 'year' | 'late'>('month'); // all employees
   const [bump, setBump] = useState(0);
   const sum = useSummary(date, emp, dep, search, (tick || 0) + bump);
   const pickDate = (d: string) => { setDate(d); if (d.slice(0, 7) !== month) setMonth(d.slice(0, 7)); };
@@ -69,9 +70,10 @@ function Cal() {
 
     {emp ? <button className="btn sm" style={{ marginBottom: 8 }} onClick={() => setEmp('')}><ArrowLeft size={14} />All employees</button>
       : <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}><h3 style={{ margin: 0 }}>All employees</h3>
-        <div className="tabs"><button className={view === 'month' ? 'on' : ''} onClick={() => setView('month')}><CalendarDays size={14} /> Month</button><button className={view === 'year' ? 'on' : ''} onClick={() => setView('year')}><BarChart3 size={14} /> Year</button></div></div>}
+        <div className="tabs"><button className={view === 'month' ? 'on' : ''} onClick={() => setView('month')}><CalendarDays size={14} /> Month</button><button className={view === 'year' ? 'on' : ''} onClick={() => setView('year')}><BarChart3 size={14} /> Year</button><button className={view === 'late' ? 'on' : ''} onClick={() => setView('late')}><AlarmClock size={14} /> Late</button></div></div>}
     {emp ? <div className="card"><AttendanceCalendar data={cal.data} month={month} setMonth={changeMonth} employeeId={emp} onChanged={() => { cal.reload(); setBump(b => b + 1); }} date={date} onDate={pickDate} /></div>
       : view === 'month' ? <><MonthGrid ym={month} setYm={changeMonth} search={search} departmentId={dep} onDay={(id, d) => { pickDate(d); setEmp(id); }} /><MonthReport ym={month} search={search} departmentId={dep} /></>
+      : view === 'late' ? <LateGrid ym={month} setYm={changeMonth} employeeIds={new Set(list.map(e => e.id))} onDay={(id, d) => { pickDate(d); setEmp(id); }} />
       : <YearGrid search={search} departmentId={dep} onMonth={m => { changeMonth(m); setView('month'); }} />}
   </>);
 }
