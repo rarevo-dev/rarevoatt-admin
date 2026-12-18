@@ -20,10 +20,12 @@ function tzOffset(date: string, tz: string) {
  * With employeeId the admin can change days: select several days and set a status, or open a day hour by hour
  * and mark hours as worked.
  */
-export function AttendanceCalendar({ data, month, setMonth, employeeId, onChanged }: { data: any; month: string; setMonth: (m: string) => void; employeeId?: string; onChanged?: () => void }) {
+export function AttendanceCalendar({ data, month, setMonth, employeeId, onChanged, date, onDate }: { data: any; month: string; setMonth: (m: string) => void; employeeId?: string; onChanged?: () => void; date?: string; onDate?: (d: string) => void }) {
   const toast = useToast();
   const [view, setView] = useState<'month' | 'week' | 'day'>('month');
-  const [sel, setSel] = useState<string>(todayIST());
+  const [selI, setSelI] = useState<string>(todayIST());
+  const sel = date ?? selI; // the page can control the selected date (summary cards follow it)
+  const setSel = (d: string) => (onDate ? onDate(d) : setSelI(d));
   const [picking, setPicking] = useState(false); const [picked, setPicked] = useState<string[]>([]);
   const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
   const [y, m] = month.split('-').map(Number);
