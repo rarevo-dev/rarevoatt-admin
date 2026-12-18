@@ -21,7 +21,7 @@ export function reqDays(r: any): string[] {
 
 export function DayChips({ r }: { r: any }) {
   const lop = new Set((r.lopDates || []).map((d: string) => d.slice(0, 10)));
-  return <div className="chips">{reqDays(r).map(d => <span key={d} className={`chip${lop.has(d.slice(0, 10)) ? ' lop' : ''}`} title={lop.has(d.slice(0, 10)) ? 'Loss of pay' : r.kind === 'WFH' ? 'Work from home' : 'Paid'}>{day(d)}</span>)}</div>;
+  return <div className="chips">{reqDays(r).map(d => <span key={d} className={`chip${lop.has(d.slice(0, 10)) ? ' lop' : ''}`} title={lop.has(d.slice(0, 10)) ? 'Loss of pay' : r.kind === 'WFH' ? 'Work from home' : 'Paid'}>{day(d)}</span>)}{r.half && <span className="chip" title="Counts 0.5 day">½ day · {r.half === 'FIRST' ? 'first' : 'second'} half</span>}</div>;
 }
 
 export const KIND_LABEL: Record<string, string> = { LEAVE: 'Leave', EXTRA: 'Extra leave', WFH: 'Work from home' };

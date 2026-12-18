@@ -12,10 +12,10 @@ const GREEN = '#16845B';
 
 /** Hours of finished days: needed (full day each), worked, missing and approved extra day by day, and extra - missing. */
 export function monthHours(e: { minWorkMinutes?: number; records: any[] }) {
-  const full = e.minWorkMinutes || 480, t = { needed: 0, worked: 0, remaining: 0, extra: 0, pending: 0, final: 0 };
+  const t = { needed: 0, worked: 0, remaining: 0, extra: 0, pending: 0, final: 0 };
   for (const r of e.records) {
     if (!r.checkIn || !r.checkOut) continue; // today counts once checked out
-    const w = r.workMinutes || 0;
+    const w = r.workMinutes || 0, full = r.needMinutes ?? e.minWorkMinutes ?? 480; // half-day leave needs half the hours
     t.needed += full; t.worked += w; t.remaining += Math.max(0, full - w); t.extra += r.overMinutes ?? Math.max(0, w - full); t.pending += r.overPending || 0; // extra hours count once approved
   }
   t.final = t.extra - t.remaining;
@@ -41,7 +41,7 @@ export function MonthReport({ ym, search, departmentId }: { ym: string; search: 
     const st = Array.from({ length: n }, (_, i) => { const k = `${ym}-${String(i + 1).padStart(2, '0')}`; return dayState(e, k, new Date(k + 'T00:00:00Z').getUTCDay(), hol, rec.get(k), today); });
     const c = (s: string) => st.filter(x => x === s).length;
     return { id: e.id, name: e.name, code: e.employeeCode, present: st.filter(isPresent).length, half: c('HALF_DAY'), absent: c('ABSENT'), hours: monthHours(e), late: lateOf.get(e.id), leave: leaveOf.get(e.id),
-      lop: (leaveOf.get(e.id)?.lop || 0) + e.records.filter((r: any) => r.status === 'ABSENT' && r.leaveDeduct !== 'LEAVE').length };
+      lop: (leaveOf.get(e.id)?.lop || 0) + e.records.filter((r: any) => r.status === 'ABSENT' && r.leaveDeduct !== 'LEAVE').reduce((t: number, r: any) => t + (r.leaveHalf ? 0.5 : 1), 0) };
   });
   const loading = att.loading || late.loading || leave.loading;
   const title = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });

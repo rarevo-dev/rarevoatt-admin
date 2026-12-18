@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, CheckSquare, X, Clock, Trash2, Undo2, MapPin } from 'lucide-react';
 import { api, fmtMin, fmtTime, photoUrl, minH } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
+import { DayParts } from '@/components/day-parts';
 import { Badge, useToast } from './ui';
 
 const COLORS: Record<string, string> = { PRESENT: '#16845B', WORKING: '#16845B', LATE: '#E6A23C', HALF_DAY: '#E6A23C', ABSENT: '#DC5555', LEAVE: '#3B5FA8', WFH: '#1F6E8C', HOLIDAY: '#6A4BAA' };
@@ -95,9 +96,10 @@ export function AttendanceCalendar({ data, month, setMonth, employeeId, onChange
         <h3 style={{ marginBottom: 10 }}>{new Date(sel + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })}</h3>
         {status(sel) ? <div style={{ display: 'grid', gap: 8 }}>
           <div className="row" style={{ gap: 6 }}><Badge v={status(sel)} />{r?.wfh && status(sel) !== 'WFH' && <Badge v="WFH" />}</div>
+          {r?.parts?.length > 0 && <DayParts parts={r.parts} list />}
           {[['Check-in', fmtTime(r?.checkIn)], ['Check-out', fmtTime(r?.checkOut)], ['Total working hours', minH(r?.workMinutes)], ['Extra hours', minH(r?.overMinutes)], ['Break', fmtMin(r?.breakMinutes)], ['Late by', minH(r?.lateMinutes)], ...(r?.lateMinutes > 0 && r?.checkOut ? [['Late time made up', minH(r.lateMadeUp)], ['Late time remaining', minH(r.lateRemaining)]] : [])].map(([l, v]) => <div key={l} className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">{l}</span><b className="small">{v}</b></div>)}
           <div className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">Verification</span>{r?.verifyStatus ? <Badge v={r.verifyStatus} /> : <b className="small">–</b>}</div>
-          {hol[sel] && <div className="small">Holiday: {hol[sel].name}</div>}{leaveOn(sel) && <div className="small">{leaveOn(sel).kind === 'WFH' ? 'Work from home' : `${leaveOn(sel).kind === 'EXTRA' ? 'Extra leave' : 'Leave'}: ${leaveOn(sel).leaveType?.name || 'Leave'}`}</div>}
+          {hol[sel] && <div className="small">Holiday: {hol[sel].name}</div>}{leaveOn(sel) && <div className="small">{leaveOn(sel).kind === 'WFH' ? 'Work from home' : `${leaveOn(sel).half ? `Half-day leave (${leaveOn(sel).half === 'FIRST' ? 'first' : 'second'} half)` : leaveOn(sel).kind === 'EXTRA' ? 'Extra leave' : 'Leave'}: ${leaveOn(sel).leaveType?.name || 'Leave'}`}</div>}
           {changed(r) && <div className="small" style={{ color: '#2F7FC1' }}>Changed by admin{r.adjustments?.length ? ` · ${r.adjustments.length} time range${r.adjustments.length === 1 ? '' : 's'} marked worked` : ''}{r.adjustNote ? ` · "${r.adjustNote}"` : ''}</div>}
           <div className="row" style={{ flexWrap: 'wrap' }}>{r?.events?.filter((e: any) => e.photo && !e.photo.deleted).map((e: any) => <img key={e.photo.id} src={photoUrl(e.photo.id)} alt="" style={{ width: 70, height: 70, objectFit: 'cover', borderRadius: 6 }} />)}</div>
         </div> : <div className="muted small">No attendance recorded</div>}

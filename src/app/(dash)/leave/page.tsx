@@ -112,7 +112,7 @@ export default function Leave() {
     {ledger && <LedgerModal employee={ledger} year={year} onClose={() => setLedger(null)} />}
     {empPol && <EmployeePolicyModal employee={empPol} onClose={() => setEmpPol(null)} onSaved={reloadAll} />}
     {dec && <Modal title={`${dec.status === 'APPROVED' ? 'Approve' : 'Reject'} ${KIND_LABEL[dec.r.kind].toLowerCase()}`} onClose={() => setDec(null)} footer={<><button className="btn" onClick={() => setDec(null)}>Cancel</button><button className={`btn ${dec.status === 'APPROVED' ? 'primary' : 'danger'}`} onClick={decide}>{dec.status === 'APPROVED' ? 'Approve' : 'Reject'}</button></>}>
-      <p style={{ marginBottom: 8 }}><b>{dec.r.employee.name}</b>: {KIND_LABEL[dec.r.kind]}{dec.r.leaveType ? ` (${dec.r.leaveType.name})` : ''}, {reqDays(dec.r).length} day(s).</p>
+      <p style={{ marginBottom: 8 }}><b>{dec.r.employee.name}</b>: {KIND_LABEL[dec.r.kind]}{dec.r.leaveType ? ` (${dec.r.leaveType.name})` : ''}, {reqDays(dec.r).length * (dec.r.half ? 0.5 : 1)} day(s){dec.r.half ? ` (${dec.r.half === 'FIRST' ? 'first' : 'second'} half)` : ''}.</p>
       <DayChips r={dec.r} />
       {dec.r.reason && <p className="small" style={{ marginTop: 8 }}>Reason: "{dec.r.reason}"</p>}
       {dec.status === 'APPROVED' && dec.r.kind === 'LEAVE' && <p className="small muted" style={{ margin: '8px 0' }}>Paid and loss-of-pay days are worked out again with the balance at approval time.</p>}
