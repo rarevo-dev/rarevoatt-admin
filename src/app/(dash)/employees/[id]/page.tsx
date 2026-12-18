@@ -25,12 +25,13 @@ export default function EmployeeDashboard() {
   const attendance = <>
     <Card icon={CalendarCheck} label="Present days" v={c.present ?? 0} sub={`${c.late ?? 0} of them late`} />
     <Card icon={AlarmClock} label="Late arrivals" v={c.late ?? 0} sub={`Total ${fmtMin(mn.late)}`} tone="warn" />
+    <Card icon={AlarmClock} label="Late time remaining" v={fmtMin(mn.lateRemaining)} sub={`${fmtMin(mn.lateMadeUp)} made up by staying on`} tone={mn.lateRemaining ? 'warn' : undefined} />
     <Card icon={CalendarX} label="Absent days" v={c.absent ?? 0} sub={d ? `${d.leave.absentUsedLeave} used a leave` : ''} tone="bad" />
     <Card icon={CircleSlash} label="Half days" v={c.halfDay ?? 0} tone="warn" />
     <Card icon={TimerOff} label="Short-hour days" v={c.shortHours ?? 0} sub="less than a full day" tone={c.shortHours ? 'warn' : undefined} />
     <Card icon={Home} label="Work from home" v={c.wfh ?? 0} sub={d?.wfh ? `${d.wfh.used}${d.wfh.limit != null ? ` of ${d.wfh.limit}` : ''} this month` : ''} />
     <Card icon={Clock} label="Hours worked" v={fmtMin(mn.work)} sub={mn.visit ? `incl. ${fmtMin(mn.visit)} client visits` : ''} />
-    <Card icon={Timer} label="Overtime / extra" v={fmtMin((mn.overtime || 0) + (mn.extra || 0))} />
+    <Card icon={Timer} label="Overtime / extra" v={fmtMin(mn.overtime)} />
     <Card icon={Coffee} label="Break" v={fmtMin(mn.break)} sub={mn.extraBreak ? `${fmtMin(mn.extraBreak)} over` : 'within allowed'} tone={mn.extraBreak ? 'warn' : undefined} />
     <Card icon={LogOut} label="Went out of office" v={`${d?.exits ?? 0} times`} sub={mn.exits ? `${fmtMin(mn.exits)} outside` : ''} />
     <Card icon={Plane} label="Leave taken" v={d?.leave.used ?? 0} sub={`${c.holiday ?? 0} holidays`} />
@@ -86,8 +87,8 @@ export default function EmployeeDashboard() {
     {tab === 'attendance' && <>
       <div className="grid stats">{attendance}</div>
       <div className="card" style={{ marginTop: 14 }}><div className="card-head"><h2>Daily attendance · {period}</h2></div>
-        <div className="table-wrap"><table><thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Worked</th><th>Break</th><th>Extra break</th><th>Exits</th><th>Late</th><th>Overtime</th></tr></thead><tbody>
-          {loading ? <SkeletonRows cols={10} /> : d?.records.length ? d.records.map((r: any) => <tr key={r.id}><td>{fmtDate(r.date)}</td><td><Badge v={r.status} />{r.leaveDeduct === 'LOP' && <span className="badge b-ABSENT" style={{ marginLeft: 4 }}>LOP</span>}{r.wfh && r.status !== 'WFH' && <span className="badge b-WFH" style={{ marginLeft: 4 }}>WFH</span>}{r.shortHours && <span className="badge b-LATE" style={{ marginLeft: 4 }}>Short hours</span>}</td><td>{fmtTime(r.checkIn)}</td><td>{fmtTime(r.checkOut)}</td><td>{fmtMin(r.workMinutes)}</td><td>{fmtMin(r.breakMinutes)}</td><td style={{ color: r.extraBreakMinutes ? 'var(--danger)' : undefined }}>{fmtMin(r.extraBreakMinutes)}</td><td>{r.exitCount ? `${r.exitCount} (${r.exitMinutes}m)` : '–'}</td><td>{minH(r.lateMinutes)}</td><td>{fmtMin(r.overtimeMin + (r.extraMinutes || 0))}</td></tr>) : <tr><td colSpan={10} className="muted">No attendance in this period</td></tr>}
+        <div className="table-wrap"><table><thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Worked</th><th>Break</th><th>Extra break</th><th>Exits</th><th>Late</th><th>Late left</th><th>Overtime</th></tr></thead><tbody>
+          {loading ? <SkeletonRows cols={11} /> : d?.records.length ? d.records.map((r: any) => <tr key={r.id}><td>{fmtDate(r.date)}</td><td><Badge v={r.status} />{r.leaveDeduct === 'LOP' && <span className="badge b-ABSENT" style={{ marginLeft: 4 }}>LOP</span>}{r.wfh && r.status !== 'WFH' && <span className="badge b-WFH" style={{ marginLeft: 4 }}>WFH</span>}{r.shortHours && <span className="badge b-LATE" style={{ marginLeft: 4 }}>Short hours</span>}</td><td>{fmtTime(r.checkIn)}</td><td>{fmtTime(r.checkOut)}</td><td>{fmtMin(r.workMinutes)}</td><td>{fmtMin(r.breakMinutes)}</td><td style={{ color: r.extraBreakMinutes ? 'var(--danger)' : undefined }}>{fmtMin(r.extraBreakMinutes)}</td><td>{r.exitCount ? `${r.exitCount} (${r.exitMinutes}m)` : '–'}</td><td>{minH(r.lateMinutes)}</td><td style={{ color: r.lateRemaining ? 'var(--danger)' : undefined }}>{minH(r.lateRemaining)}</td><td>{fmtMin(r.overtimeMin)}</td></tr>) : <tr><td colSpan={11} className="muted">No attendance in this period</td></tr>}
         </tbody></table></div></div>
     </>}
 

@@ -5,6 +5,7 @@ import { api, download, fmtDate, fmtMin, fmtTime, photoUrl } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { useLive } from '@/lib/live';
 import { Badge, Empty, Field, Modal, SkeletonRows, useToast, EmpLink } from '@/components/ui';
+import { LateCovered } from '@/components/late-covered';
 import { RecordFilters, emptyFilter, toQs } from '@/components/filters';
 
 export default function Records() {
@@ -22,6 +23,7 @@ export default function Records() {
   return (<>
     <div className="page-head"><div><h1>Attendance Records</h1><div className="muted small">{data?.length ?? 0} records</div></div>
       <div className="row"><button className="btn" onClick={() => setManual({ type: 'CHECK_IN' })}><Plus size={15} />Manual entry</button><button className="btn" onClick={() => exp('xlsx')}><FileSpreadsheet size={15} />Excel</button><button className="btn" onClick={() => exp('pdf')}><FileText size={15} />PDF</button></div></div>
+    <LateCovered onChanged={reload} />
     <RecordFilters f={f} set={setF} />
     <div className="table-wrap"><table><thead><tr><th>Date</th><th>Employee</th><th>Department</th><th>Office</th><th>Check-in</th><th>Check-out</th><th>Worked</th><th>Break</th><th>Exits</th><th>Late</th><th>Status</th><th>Verification</th><th></th></tr></thead>
       <tbody>{loading && !data ? <SkeletonRows cols={13} /> : data?.length ? data.map(r => {
