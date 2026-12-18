@@ -35,7 +35,7 @@ export default function Shifts() {
         {T('graceMinutes', 'Grace period (min)', 'number')}{T('lateAfterMinutes', 'Late after (min)', 'number')}{T('breakMinutes', 'Allowed break per day (min)', 'number')}
         <Field label="Allowed break is"><select className="input" value={String(s.breakPaid ?? true)} onChange={e => setS({ ...s, breakPaid: e.target.value === 'true' })}><option value="true">Paid (counts as work; only extra break is cut)</option><option value="false">Unpaid (all break is cut)</option></select></Field>
         {N('maxExitMinutes', 'Alert when out longer than (min)', 'blank = no alert')}{N('maxExitsPerDay', 'Alert after more exits than', 'blank = no limit')}
-        {T('minWorkMinutes', 'Minimum work (min)', 'number')}{T('halfDayMinutes', 'Half-day below (min)', 'number')}{T('overtimeAfterMin', 'Overtime after (min)', 'number')}
+        {T('minWorkMinutes', 'Minimum work (min)', 'number')}{T('halfDayMinutes', 'Half-day below (min)', 'number')}
         {T('exitDelayMinutes', 'Ignore exits shorter than (min)', 'number')}
         <Field label="Check-in verification"><select className="input" value={s.verifyMethod || 'EITHER'} onChange={e => setS({ ...s, verifyMethod: e.target.value })}><option value="EITHER">Fingerprint / Face OR Selfie (employee chooses)</option><option value="BIOMETRIC">Fingerprint / Face unlock only</option><option value="SELFIE">Selfie only</option></select></Field>
         <Field label="Check-in time"><select className="input" value={String(s.autoArrivalTime ?? true)} onChange={e => setS({ ...s, autoArrivalTime: e.target.value === 'true' })}><option value="true">Auto: time phone arrived at office</option><option value="false">Time employee confirms</option></select></Field>
