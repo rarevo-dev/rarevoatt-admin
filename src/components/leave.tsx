@@ -8,7 +8,10 @@ import { HoursPanel } from '@/components/hours';
 
 const day = (d: string) => new Date(d).toLocaleDateString('en-IN', { timeZone: 'UTC', day: '2-digit', month: 'short' });
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-export const n2 = (n: number) => String(Math.round(n * 100) / 100);
+/** Leave days always with 2 decimals (e.g. 13.17, -1.00). */
+export const n2 = (n: number) => (Math.round((+n || 0) * 100) / 100).toFixed(2);
+/** A balance with 2 decimals; below zero in red. */
+export const Bal = ({ v }: { v: number }) => <span style={+v < 0 ? { color: 'var(--danger)', fontWeight: 600 } : undefined}>{n2(v)}</span>;
 
 /** Every day of a request (chosen dates, or the from–to range of older requests). */
 export function reqDays(r: any): string[] {
@@ -42,13 +45,16 @@ export function PolicyFields({ p, set, inherit }: { p: any; set: (p: any) => voi
     <Field label="Leave days added each month"><input className="input" type="number" min={0} step={0.25} disabled={!own('monthly')} value={own('monthly') ? p.monthly ?? '' : n2(per)} onChange={e => set({ ...p, monthly: e.target.value })} placeholder="e.g. 1" /><Own k="monthly" /></Field>
     <Field label="Monthly limit (blank = no limit)"><input className="input" type="number" min={0} step={0.5} disabled={!own('monthlyLimit')} value={(own('monthlyLimit') ? p.monthlyLimit : inherit.monthlyLimit) ?? ''} onChange={e => set({ ...p, monthlyLimit: e.target.value === '' ? null : e.target.value })} /><Own k="monthlyLimit" /></Field>
     <Field label="Carry forward"><select className="input" disabled={!own('carryForward')} value={String(own('carryForward') ? !!p.carryForward : inherit.carryForward)} onChange={e => set({ ...p, carryForward: e.target.value === 'true' })}><option value="true">Yes: unused days move to the next month</option><option value="false">No: unused days lapse at month end</option></select><Own k="carryForward" /></Field>
+    <Field label="Carry limit (blank = no limit)"><input className="input" type="number" min={0} step={0.5} disabled={!own('carryLimit')} value={(own('carryLimit') ? p.carryLimit : inherit?.carryLimit) ?? ''} onChange={e => set({ ...p, carryLimit: e.target.value === '' ? null : e.target.value })} /><Own k="carryLimit" /></Field>
+    <Field label="Leave beyond the balance"><select className="input" disabled={!own('allowNegative')} value={String(own('allowNegative') ? !!p.allowNegative : !!inherit?.allowNegative)} onChange={e => set({ ...p, allowNegative: e.target.value === 'true' })}><option value="false">Loss of pay</option><option value="true">Paid, balance goes negative (taken off later credits)</option></select><Own k="allowNegative" /></Field>
+    {(own('allowNegative') ? !!p.allowNegative : !!inherit?.allowNegative) && <Field label="Lowest balance allowed (e.g. 3 = down to -3; blank = no limit)"><input className="input" type="number" min={0} step={0.5} disabled={!own('maxNegative')} value={(own('maxNegative') ? p.maxNegative : inherit?.maxNegative) ?? ''} onChange={e => set({ ...p, maxNegative: e.target.value === '' ? null : e.target.value })} /><Own k="maxNegative" /></Field>}
     <p className="small muted full">{n2(per)} day(s) are added each month, up to {yearly} in the year. Taken leave comes off automatically; use Add / take for extra days{!auto && per * 12 > yearly + 0.05 ? `, until ${yearly} are reached (by ${MONTHS[Math.min(11, Math.ceil(yearly / (per || 1)) - 1)]})` : ''}{!auto && per * 12 < yearly - 0.05 ? ` (${n2(per * 12)} a year, less than the ${yearly} set)` : ''}.</p>
   </div>;
 }
 
 /** Turns form values into what the API expects (numbers, null for auto / no limit). */
-export const policyBody = (p: any) => Object.fromEntries(Object.entries(p).filter(([k]) => ['yearly', 'monthly', 'monthlyLimit', 'carryForward'].includes(k))
-  .map(([k, v]) => [k, k === 'carryForward' ? !!v : v === null || v === '' ? null : +(v as any)]));
+export const policyBody = (p: any) => Object.fromEntries(Object.entries(p).filter(([k]) => ['yearly', 'monthly', 'monthlyLimit', 'carryForward', 'carryLimit', 'allowNegative', 'maxNegative'].includes(k))
+  .map(([k, v]) => [k, k === 'carryForward' || k === 'allowNegative' ? !!v : v === null || v === '' ? null : +(v as any)]));
 
 /** Admin: change one employee's leave policy (only the values ticked differ from the company policy). */
 export function EmployeePolicyModal({ employee, onClose, onSaved }: { employee: { id: string; name: string }; onClose: () => void; onSaved?: () => void }) {
@@ -105,7 +111,7 @@ export function LeaveOverview({ employee, expanded, onYear }: { employee: { id: 
       <p className="small muted" style={{ marginBottom: 8 }}>{p.yearly} days a year, {n2(p.monthlyAccrual)} added each month{p.monthlyLimit != null ? `, max ${p.monthlyLimit} a month` : ''}, carry forward {p.carryForward ? 'on' : 'off'}. {p.custom ? <b>Custom for this employee.</b> : 'Company policy.'}{data.entitled < p.yearly ? ` ${n2(data.entitled)} this year (joined mid-year).` : ''}</p>
       <div className="grid stat9" style={{ marginBottom: 10 }}>
         {([['Yearly total', n2(data.entitled)], ['Used', n2(data.used)], ['Left this year', n2(data.remainingYear)], ['Left this month', n2(data.remainingThisMonth)], ['Extra (paid)', data.extraPaid], ['Work from home', data.wfhDays], ['Loss of pay', data.totalLop], ['Holidays', data.holidays], ['Waiting requests', data.pendingRequests]] as [string, any][]).map(([l, v]) =>
-          <div key={l} className="card stat" style={{ padding: 10 }}><span className="small muted">{l}</span><span className="v" style={{ fontSize: 18, color: l === 'Loss of pay' && +v > 0 ? 'var(--danger)' : l.startsWith('Left') ? 'var(--primary-dark)' : undefined }}>{v}</span></div>)}
+          <div key={l} className="card stat" style={{ padding: 10 }}><span className="small muted">{l}</span><span className="v" style={{ fontSize: 18, color: l === 'Loss of pay' && +v > 0 ? 'var(--danger)' : l.startsWith('Left') ? (+v < 0 ? 'var(--danger)' : 'var(--primary-dark)') : undefined }}>{v}</span></div>)}
       </div>
       {data.absentDays > 0 && <p className="small muted" style={{ marginBottom: 8 }}>Absent days: {data.absentUsedLeave} used a leave, {data.absentLop} loss of pay.</p>}
       {Object.keys(data.byReason).length > 0 && <p className="small muted" style={{ marginBottom: 8 }}>Approved by reason: {Object.entries(data.byReason).map(([k, v]) => `${k} ${v}`).join(' · ')}</p>}
