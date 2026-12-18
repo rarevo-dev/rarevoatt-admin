@@ -78,7 +78,7 @@ export function AttendanceCalendar({ data, month, setMonth, employeeId, onChange
 
     {picking && <div className="card row" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8, borderColor: 'var(--primary)', background: 'var(--primary-light)' }}>
       <b className="small">{picked.length ? `${picked.length} day${picked.length === 1 ? '' : 's'} selected` : 'Click days to select them'}</b>
-      <input className="input" style={{ flex: '1 1 180px', maxWidth: 280 }} placeholder="Note (optional, sent to the employee)" value={note} onChange={e => setNote(e.target.value)} />
+      <input className="input" style={{ flex: '1 1 180px', maxWidth: 280 }} placeholder="Reason (needed, sent to the employee)" value={note} onChange={e => setNote(e.target.value)} />
       {SET.map(([st, label, full]) => <button key={st} className={`btn sm${st === 'PRESENT' ? ' primary' : st === 'ABSENT' ? ' danger' : ''}`} disabled={!picked.length || busy} onClick={() => setDays(picked, st, full)}>Mark {label.toLowerCase()}</button>)}
       <button className="btn sm" disabled={!picked.length || busy} onClick={() => run(async () => { for (const d of picked) await api('/attendance/adjust/reset', { method: 'POST', json: { employeeId, date: d } }); setPicked([]); setPicking(false); }, 'Changes undone')}><Undo2 size={13} />Undo changes</button>
       <button className="icon-btn" title="Stop selecting" onClick={() => { setPicking(false); setPicked([]); }}><X size={15} /></button>
@@ -194,7 +194,7 @@ function DayHours({ employeeId, date, setDate, onChanged }: { employeeId: string
     <div className="row small" style={{ justifyContent: 'space-between', marginTop: 6 }}><span className="muted">Click hours to select (Shift+click for a range). Shift {sh ? `${sh.startTime}–${sh.endTime}` : ''}</span><button className="btn sm" onClick={() => setAllHours(v => !v)}>{allHours ? 'Show working hours' : 'Show all 24 hours'}</button></div>
 
     {!isFuture && <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
-      <input className="input" placeholder="Note (optional, sent to the employee)" value={note} onChange={e => setNote(e.target.value)} />
+      <input className="input" placeholder="Reason (needed, sent to the employee)" value={note} onChange={e => setNote(e.target.value)} />
       <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
         <button className="btn primary" disabled={!picked.length} onClick={() => mark(ranges())}>Mark {picked.length || ''} selected hour{picked.length === 1 ? '' : 's'} as worked</button>
         <span className="small muted">or exact time</span>

@@ -51,11 +51,11 @@ function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => { const h = () => refreshCount(); window.addEventListener('rva-devices', h); return () => window.removeEventListener('rva-devices', h); }, []);
   useEffect(() => { const h = (e: MouseEvent) => { if (ddRef.current && !ddRef.current.contains(e.target as Node)) setBell(false); }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h); }, []);
   const [devReq, setDevReq] = useState(0); const [counts, setCounts] = useState<Record<string, number>>({});
-  const refreshCount = () => { api('/notifications/unread-count').then(r => setUnread(r.count)).catch(() => {}); api('/device-requests?status=PENDING').then(r => setDevReq(r.length)).catch(() => {}); api('/visits?status=PENDING').then(r => setCounts(c => ({ ...c, '/visits': r.length }))).catch(() => {}); api('/leave/requests?status=PENDING').then(r => setCounts(c => ({ ...c, '/leave': r.length }))).catch(() => {}); };
+  const refreshCount = () => { api('/notifications/unread-count').then(r => setUnread(r.count)).catch(() => {}); api('/device-requests?status=PENDING').then(r => setDevReq(r.length)).catch(() => {}); api('/visits?status=PENDING').then(r => setCounts(c => ({ ...c, '/visits': r.length }))).catch(() => {}); api('/leave/requests?status=PENDING').then(r => setCounts(c => ({ ...c, '/leave': r.length }))).catch(() => {}); api('/attendance/review').then(r => setCounts(c => ({ ...c, '/live': r.exceptions.length + r.overtime.length }))).catch(() => {}); };
   async function openBell() { setBell(b => !b); setItems(await api('/notifications')); }
 
   return (
-    <LiveProvider onNotification={n => { toast(n.title); setUnread(u => u + 1); if (/^(device|visit|leave)/.test(String(n.type))) refreshCount(); }}>
+    <LiveProvider onNotification={n => { toast(n.title); setUnread(u => u + 1); if (/^(device|visit|leave|attendance_review)/.test(String(n.type))) refreshCount(); }}>
       <div className="shell">
         <aside className={`sidebar${collapsed ? ' collapsed' : ''}${open ? ' open' : ''}`}>
           <div className="brand"><img src="/icon.png" alt="" className="logo" /><span className="lbl">RarevoAtt</span></div>

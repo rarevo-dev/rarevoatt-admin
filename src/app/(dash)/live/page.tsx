@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, LayoutGrid, CalendarRange, CalendarDays, BarChart3, Search, Clock, MapPin, Fingerprint, Camera, DoorOpen, WifiOff, Square } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LayoutGrid, CalendarRange, CalendarDays, BarChart3, Search, Clock, MapPin, Fingerprint, Camera, DoorOpen, WifiOff, Square, ShieldAlert } from 'lucide-react';
 import { api, fmtMin, fmtTime, liveMin, photoUrl, minH } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { useLive } from '@/lib/live';
 import { Avatar, Badge, Empty, Field, Modal, useToast, EmpLink } from '@/components/ui';
 import { MonthGrid, YearGrid } from '@/components/attendance-grids';
+import { Review, Sessions } from '@/components/review';
 
 const COL: Record<string, string> = { ARRIVED: '#2F7FC1', VERIFYING: '#7A5AF8', LEFT: '#C0782B', PRESENT: '#16845B', WORKING: '#16845B', LATE: '#E6A23C', HALF_DAY: '#E6A23C', ABSENT: '#DC5555', LEAVE: '#3B5FA8', WFH: '#1F6E8C', HOLIDAY: '#6A4BAA', OUT: '#77817A', NOT_IN: '#E5EAE6' };
 const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -68,18 +69,18 @@ function PresenceLine({ e }: { e: any }) {
 const LABEL: Record<string, string> = { ARRIVED: 'Reached office', VERIFYING: 'Verifying', LEFT: 'Left office', WORKING: 'Working', BREAK: 'On break', AWAY: 'Left office (break)', VISIT: 'On client visit', EXTRA: 'Extra hours', OUT: 'Checked out', NOT_IN: 'Not checked in', LEAVE: 'On leave', WFH: 'Work from home (not checked in)', HOLIDAY: 'Holiday', ABSENT: 'Absent' };
 
 export default function Tracking() {
-  const [view, setView] = useState<'today' | 'week' | 'month' | 'year'>('today');
+  const [view, setView] = useState<'today' | 'week' | 'month' | 'year' | 'review'>('today');
   const [ym, setYm] = useState(todayIST().slice(0, 7)); // month shown in the Month view
   return (<>
     <div className="page-head">
       <div><h1>Live Attendance</h1><div className="muted small row" style={{ gap: 6 }}><span className="pulse" />Updates automatically</div></div>
-      <div className="tabs"><button className={view === 'today' ? 'on' : ''} onClick={() => setView('today')}><span className="row" style={{ gap: 5 }}><LayoutGrid size={14} />Today</span></button><button className={view === 'week' ? 'on' : ''} onClick={() => setView('week')}><span className="row" style={{ gap: 5 }}><CalendarRange size={14} />Week</span></button><button className={view === 'month' ? 'on' : ''} onClick={() => setView('month')}><span className="row" style={{ gap: 5 }}><CalendarDays size={14} />Month</span></button><button className={view === 'year' ? 'on' : ''} onClick={() => setView('year')}><span className="row" style={{ gap: 5 }}><BarChart3 size={14} />Year</span></button></div>
+      <div className="tabs"><button className={view === 'review' ? 'on' : ''} onClick={() => setView('review')}><span className="row" style={{ gap: 5 }}><ShieldAlert size={14} />To check</span></button><button className={view === 'today' ? 'on' : ''} onClick={() => setView('today')}><span className="row" style={{ gap: 5 }}><LayoutGrid size={14} />Today</span></button><button className={view === 'week' ? 'on' : ''} onClick={() => setView('week')}><span className="row" style={{ gap: 5 }}><CalendarRange size={14} />Week</span></button><button className={view === 'month' ? 'on' : ''} onClick={() => setView('month')}><span className="row" style={{ gap: 5 }}><CalendarDays size={14} />Month</span></button><button className={view === 'year' ? 'on' : ''} onClick={() => setView('year')}><span className="row" style={{ gap: 5 }}><BarChart3 size={14} />Year</span></button></div>
     </div>
-    {view === 'today' ? <Today /> : view === 'week' ? <Week /> : view === 'month' ? <MonthGrid ym={ym} setYm={setYm} /> : <YearGrid onMonth={m => { setYm(m); setView('month'); }} />}
+    {view === 'review' ? <Review /> : view === 'today' ? <Today onReview={() => setView('review')} /> : view === 'week' ? <Week /> : view === 'month' ? <MonthGrid ym={ym} setYm={setYm} /> : <YearGrid onMonth={m => { setYm(m); setView('month'); }} />}
   </>);
 }
 
-function Today() {
+function Today({ onReview }: { onReview: () => void }) {
   const [rows, setRows] = useState<any[] | null>(null);
   const [q, setQ] = useState(''); const [dep, setDep] = useState(''); const [f, setF] = useState('all');
   const [sel, setSel] = useState<any>(null); const [stop, setStop] = useState<any>(null); const [out, setOut] = useState<any>(null); const [, tick] = useState(0);
@@ -98,6 +99,14 @@ function Today() {
   });
   return (<>
     <div className="track-sum">{groups.map(([k, l, s]) => <button key={k} className={f === k ? 'on' : ''} onClick={() => setF(k)}><div className="muted small">{l}</div><div className="n">{k === 'all' ? rows?.length ?? '–' : k === 'late' ? late : count(s!)}</div></button>)}</div>
+    {rows && <div className="row small" style={{ gap: 14, flexWrap: 'wrap', margin: '2px 0 10px' }}>
+      <span>In the office <b>{rows.filter(e => e.presence?.zoneInside && !['OUT', 'NOT_IN'].includes(stateOf(e))).length}</b></span>
+      <span>Open sessions <b>{rows.filter(e => e.sessions?.some((x: any) => x.status === 'OPEN')).length}</b></span>
+      <span>Working after the shift <b>{rows.filter(e => e.sessions?.some((x: any) => x.status === 'OPEN' && x.type === 'ADDITIONAL')).length}</b></span>
+      <span>Worked today <b>{minH(rows.reduce((t, e) => t + (e.day?.workMinutes || 0), 0))}</b></span>
+      <span>Beyond the full day <b>{minH(rows.reduce((t, e) => t + Math.max(0, (e.day?.workMinutes || 0) - (e.day?.targetMinutes || 480)), 0))}</b></span>
+      {rows.some(e => e.toCheck > 0) && <button className="btn sm" style={{ color: '#B45309' }} onClick={onReview}><ShieldAlert size={13} />{rows.reduce((t, e) => t + (e.toCheck || 0), 0)} to check</button>}
+    </div>}
     <div className="filters">
       <div style={{ position: 'relative', minWidth: 240 }}><Search size={15} style={{ position: 'absolute', left: 10, top: 10, color: 'var(--muted)' }} /><input className="input" style={{ paddingLeft: 32 }} placeholder="Search name or ID" value={q} onChange={e => setQ(e.target.value)} /></div>
       <select className="input" value={dep} onChange={e => setDep(e.target.value)}><option value="">All departments</option>{deps.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>
@@ -163,19 +172,21 @@ function AdminCheckout({ e, onClose, onDone }: { e: any; onClose: () => void; on
   const left = leftAt(e.record);
   const hhmm = (d: string) => new Date(+new Date(d) + 5.5 * 3600e3).toISOString().slice(11, 16);
   const [time, setTime] = useState(left ? hhmm(left) : e.shift?.endTime || hhmm(new Date().toISOString()));
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   async function save() {
     setBusy(true);
     try {
       const day = e.record.date.slice(0, 10);
-      await api('/attendance/manual', { method: 'POST', json: { employeeId: e.id, type: 'CHECK_OUT', at: new Date(`${day}T${time}:00+05:30`).toISOString() } });
+      await api('/attendance/manual', { method: 'POST', json: { employeeId: e.id, type: 'CHECK_OUT', at: new Date(`${day}T${time}:00+05:30`).toISOString(), note } });
       toast(`${e.name} checked out at ${time}`); onDone();
     } catch (err: any) { toast(err.message, true); } finally { setBusy(false); }
   }
-  return <Modal title={`Check out ${e.name}`} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!time || busy} onClick={save}>Check out</button></>}>
+  return <Modal title={`Check out ${e.name}`} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!time || note.trim().length < 3 || busy} onClick={save}>Check out</button></>}>
     <div className="form">
       <p className="small full">Checked in {fmtTime(e.record?.checkIn)}.{left ? ` Phone reported leaving at ${fmtTime(left)}.` : e.presence?.zoneAt ? ` Phone last reported ${fmtTime(e.presence.zoneAt)}.` : ''} Choose when they left; worked hours are counted until then. Recorded as a manual check-out.</p>
       <Field label="Check-out time"><input className="input" type="time" value={time} onChange={ev => setTime(ev.target.value)} /></Field>
+      <Field label="Reason" full><input className="input" placeholder="e.g. phone did not report leaving" value={note} onChange={ev => setNote(ev.target.value)} /></Field>
     </div>
   </Modal>;
 }
@@ -223,6 +234,7 @@ function Detail({ e, onClose, onStop }: { e: any; onClose: () => void; onStop: (
     <div className="grid g3" style={{ marginBottom: 14 }}>{[['Check-in (reached office)', fmtTime(r?.checkIn)], ['Verified', verifiedAt(r)?.text.replace('Verified ', '') || (r?.checkIn ? fmtTime(r.checkIn) : '–')], ['Check-out', r?.checkOut ? fmtTime(r.checkOut) : leftAt(r) ? `Left ${fmtTime(leftAt(r))}` : '–'], ['Client visit', fmtMin(e.day?.visitMinutes)], ['Worked', minH(e.day?.workMinutes ?? liveMin(r))], ['Break', e.day ? `${fmtMin(e.day.breakMinutes)} of ${fmtMin(e.day.breakAllowed)}${e.day.breakPaid ? '' : ' (unpaid)'}` : fmtMin(r?.breakMinutes)], ['Extra break', fmtMin(e.day?.extraBreakMinutes)], ['Went out', e.day ? `${e.day.exitCount} times · ${fmtMin(e.day.exitMinutes)}` : '–'], ['Work from home', r?.wfh ? 'Yes' : 'No'], ['Late', minH(r?.lateMinutes)], ['Status', LABEL[stateOf(e)] || stateOf(e)]].map(([l, v]) => <div key={l} className="card" style={{ padding: 10 }}><div className="small muted">{l}</div><b>{v}</b></div>)}</div>
     <div style={{ marginBottom: 12 }}><PresenceLine e={e} />{stateOf(e) === 'EXTRA' && <ExtraLine e={e} onStop={onStop} />}</div>
     {e.day?.segments?.length > 0 && <div style={{ marginBottom: 14 }}><DayBar r={r} d={e.day} /><div className="row small muted" style={{ gap: 12, marginTop: 4 }}><span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#16845B', marginRight: 4 }} />Work</span><span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: BREAK, marginRight: 4 }} />Break</span><span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: VISIT, marginRight: 4 }} />Client visit</span></div></div>}
+    <Sessions list={e.sessions} />
     {e.day?.exits?.length > 0 && <><h3 style={{ marginBottom: 8 }}>Out of the office</h3>
       <div className="table-wrap" style={{ marginBottom: 14 }}><table><thead><tr><th>Left</th><th>Back</th><th>Time out</th><th></th></tr></thead><tbody>
         {e.day.exits.map((x: any, i: number) => { const v = x.visitMinutes > 0; return <tr key={i} style={{ boxShadow: `inset 3px 0 0 ${v ? VISIT : BREAK}` }}><td>{fmtTime(x.out)}</td><td>{x.back ? fmtTime(x.back) : <span className="badge b-LATE">Still out</span>}</td><td>{fmtMin(x.minutes)}</td><td className="small"><span className="badge" style={{ background: (v ? VISIT : BREAK) + '1A', color: v ? VISIT : '#9A6516' }}>{v ? `Client visit (approved) · ${fmtMin(x.visitMinutes)}` : x.visit ? 'Client visit (not approved yet) · break' : 'Break'}</span></td></tr>; })}

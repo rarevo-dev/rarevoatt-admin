@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
+import { DetectionForm } from '@/components/detection-form';
 import { Empty, Field, Modal, SkeletonRows, useToast } from '@/components/ui';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -41,6 +42,7 @@ export default function Shifts() {
         <Field label="Check-in time"><select className="input" value={String(s.autoArrivalTime ?? true)} onChange={e => setS({ ...s, autoArrivalTime: e.target.value === 'true' })}><option value="true">Auto: time phone arrived at office</option><option value="false">Time employee confirms</option></select></Field>
         <Field label="Check-out confirmation"><select className="input" value={String(s.checkoutSelfie)} onChange={e => setS({ ...s, checkoutSelfie: e.target.value === 'true' })}><option value="false">Simple confirm</option><option value="true">Same as check-in verification</option></select></Field>
         <Field label="Manual check-in fallback"><select className="input" value={String(s.allowManual)} onChange={e => setS({ ...s, allowManual: e.target.value === 'true' })}><option value="true">Allowed (admin)</option><option value="false">Disabled</option></select></Field>
+        <DetectionForm inherit value={s.detection} onChange={v => setS({ ...s, detection: v })} />
         <Field label="Weekly off days" full><div className="row" style={{ flexWrap: 'wrap' }}>{DAYS.map((d, i) => <label key={d} className="row small" style={{ gap: 4 }}><input type="checkbox" checked={s.weeklyOffDays.includes(i)} onChange={e => setS({ ...s, weeklyOffDays: e.target.checked ? [...s.weeklyOffDays, i] : s.weeklyOffDays.filter((x: number) => x !== i) })} />{d}</label>)}</div></Field>
       </div>
     </Modal>}

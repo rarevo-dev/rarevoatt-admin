@@ -10,15 +10,15 @@ const hm = (m: number) => (m ? `${Math.floor(Math.abs(m) / 60)}h ${Math.abs(m) %
 const days = (n: number) => (n ? n2(n) : '0');
 const GREEN = '#16845B';
 
-/** Hours of finished days: needed (full day each), worked, missing and extra day by day, and worked - needed. */
+/** Hours of finished days: needed (full day each), worked, missing and approved extra day by day, and extra - missing. */
 export function monthHours(e: { minWorkMinutes?: number; records: any[] }) {
-  const full = e.minWorkMinutes || 480, t = { needed: 0, worked: 0, remaining: 0, extra: 0, final: 0 };
+  const full = e.minWorkMinutes || 480, t = { needed: 0, worked: 0, remaining: 0, extra: 0, pending: 0, final: 0 };
   for (const r of e.records) {
     if (!r.checkIn || !r.checkOut) continue; // today counts once checked out
     const w = r.workMinutes || 0;
-    t.needed += full; t.worked += w; t.remaining += Math.max(0, full - w); t.extra += Math.max(0, w - full);
+    t.needed += full; t.worked += w; t.remaining += Math.max(0, full - w); t.extra += r.overMinutes ?? Math.max(0, w - full); t.pending += r.overPending || 0; // extra hours count once approved
   }
-  t.final = t.worked - t.needed;
+  t.final = t.extra - t.remaining;
   return t;
 }
 const red = (n: number) => (n ? { color: 'var(--danger)', fontWeight: 600 } : undefined);
@@ -46,10 +46,10 @@ export function MonthReport({ ym, search, departmentId }: { ym: string; search: 
   const loading = att.loading || late.loading || leave.loading;
   const title = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   return <div className="card" style={{ marginTop: 14 }}>
-    <div className="card-head"><div><h2>Monthly report · {title}</h2><p className="small muted">Leave taken includes approved days still to come this month, loss-of-pay leave, and absent days that used a leave. Half days are counted in Present.<br />Total hours = a full day for every day worked. Remaining and extra are added up day by day. Final = extra − remaining.</p></div></div>
+    <div className="card-head"><div><h2>Monthly report · {title}</h2><p className="small muted">Leave taken includes approved days still to come this month, loss-of-pay leave, and absent days that used a leave. Half days are counted in Present.<br />Total hours = a full day for every day worked. Remaining and extra are added up day by day. Final = extra − remaining. Extra hours count once you approve them.</p></div></div>
     <div className="table-wrap"><table><thead><tr><th>Employee</th><th>Present</th><th>Half days</th><th>Absent</th><th>Late days</th><th>Total hours</th><th>Worked hours</th><th>Remaining hours</th><th>Extra hours</th><th>Final hours</th><th>Leave taken</th><th>Leave left (month)</th><th>Leave left (year)</th><th>Loss of pay</th></tr></thead><tbody>
       {loading && !att.data ? <SkeletonRows cols={14} rows={5} /> : rows.length ? rows.map((r: any) => <tr key={r.id}><td><EmpLink id={r.id} name={r.name} /> <span className="small muted">{r.code}</span></td>
-        <td><b>{r.present}</b></td><td>{r.half}</td><td style={red(r.absent)}>{r.absent}</td><td>{r.late?.lateDays ?? 0}</td><td>{hm(r.hours.needed)}</td><td><b>{hm(r.hours.worked)}</b></td><td style={red(r.hours.remaining)}>{hm(r.hours.remaining)}</td><td style={r.hours.extra ? { color: GREEN, fontWeight: 600 } : undefined}>{hm(r.hours.extra)}</td>
+        <td><b>{r.present}</b></td><td>{r.half}</td><td style={red(r.absent)}>{r.absent}</td><td>{r.late?.lateDays ?? 0}</td><td>{hm(r.hours.needed)}</td><td><b>{hm(r.hours.worked)}</b></td><td style={red(r.hours.remaining)}>{hm(r.hours.remaining)}</td><td style={r.hours.extra ? { color: GREEN, fontWeight: 600 } : undefined}>{hm(r.hours.extra)}{r.hours.pending > 0 && <div className="small" style={{ color: '#B45309', fontWeight: 400 }}>{hm(r.hours.pending)} waiting</div>}</td>
         <td style={{ fontWeight: 700, color: r.hours.final < 0 ? 'var(--danger)' : r.hours.final > 0 ? GREEN : undefined }}>{r.hours.final < 0 ? '-' : r.hours.final > 0 ? '+' : ''}{hm(r.hours.final)}</td>
         <td>{days(r.leave ? r.leave.used + r.leave.extraPaid + r.leave.lop : 0)}</td><td>{r.leave ? <Bal v={r.leave.closing} /> : '–'}</td><td><b>{r.leave ? <Bal v={r.leave.remainingYear} /> : '–'}</b></td><td style={red(r.lop)}>{days(r.lop)}</td></tr>) : <tr><td colSpan={14}><Empty text="No employees match these filters" /></td></tr>}
     </tbody></table></div>

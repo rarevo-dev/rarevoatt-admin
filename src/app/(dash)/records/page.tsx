@@ -18,7 +18,7 @@ export default function Records() {
   const emps = useApi<any[]>('/employees');
   async function exp(fmt: 'xlsx' | 'pdf') { try { await download(`/reports/export?${qs}&format=${fmt}`, `attendance.${fmt}`); } catch (e: any) { toast(e.message, true); } }
   async function saveManual() {
-    try { await api('/attendance/manual', { method: 'POST', json: { employeeId: manual.employeeId, type: manual.type, at: manual.at ? new Date(manual.at).toISOString() : undefined } }); toast('Attendance recorded'); setManual(null); reload(); } catch (e: any) { toast(e.message, true); }
+    try { await api('/attendance/manual', { method: 'POST', json: { employeeId: manual.employeeId, type: manual.type, at: manual.at ? new Date(manual.at).toISOString() : undefined, note: manual.note } }); toast('Attendance recorded'); setManual(null); reload(); } catch (e: any) { toast(e.message, true); }
   }
   return (<>
     <div className="page-head"><div><h1>Attendance Records</h1><div className="muted small">{data?.length ?? 0} records</div></div>
@@ -36,11 +36,12 @@ export default function Records() {
     {photos && <Modal title={`${photos.r.employee.name} · ${fmtDate(photos.r.date)}`} onClose={() => setPhotos(null)}>
       <div className="grid g2">{photos.ph.map((e: any) => <div key={e.id}><img src={photoUrl(e.photo.id)} alt="" style={{ width: '100%', borderRadius: 6, border: '1px solid var(--border)' }} /><div className="small muted" style={{ marginTop: 4 }}>{e.type.replace('_', ' ')} · {fmtTime(e.at)}{e.distanceM != null ? ` · ${Math.round(e.distanceM)} m` : ''}</div></div>)}</div>
     </Modal>}
-    {manual && <Modal title="Manual attendance entry" onClose={() => setManual(null)} footer={<><button className="btn" onClick={() => setManual(null)}>Cancel</button><button className="btn primary" disabled={!manual.employeeId} onClick={saveManual}>Record</button></>}>
+    {manual && <Modal title="Manual attendance entry" onClose={() => setManual(null)} footer={<><button className="btn" onClick={() => setManual(null)}>Cancel</button><button className="btn primary" disabled={!manual.employeeId || (manual.note || '').trim().length < 3} onClick={saveManual}>Record</button></>}>
       <div className="form">
         <Field label="Employee" full><select className="input" value={manual.employeeId || ''} onChange={e => setManual({ ...manual, employeeId: e.target.value })}><option value="">Select</option>{emps.data?.map(d => <option key={d.id} value={d.id}>{d.name} ({d.employeeCode})</option>)}</select></Field>
         <Field label="Type"><select className="input" value={manual.type} onChange={e => setManual({ ...manual, type: e.target.value })}><option value="CHECK_IN">Check-in</option><option value="CHECK_OUT">Check-out</option></select></Field>
         <Field label="Time (blank = now)"><input className="input" type="datetime-local" value={manual.at || ''} onChange={e => setManual({ ...manual, at: e.target.value })} /></Field>
+        <Field label="Reason" full><input className="input" placeholder="e.g. phone was switched off" value={manual.note || ''} onChange={e => setManual({ ...manual, note: e.target.value })} /></Field>
       </div><p className="small muted" style={{ marginTop: 10 }}>Manual entries are marked as MANUAL and recorded in the audit log.</p>
     </Modal>}
   </>);
