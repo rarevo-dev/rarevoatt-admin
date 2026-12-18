@@ -81,7 +81,7 @@ export default function Tracking() {
 function Today() {
   const [rows, setRows] = useState<any[] | null>(null);
   const [q, setQ] = useState(''); const [dep, setDep] = useState(''); const [f, setF] = useState('all');
-  const [sel, setSel] = useState<any>(null); const [stop, setStop] = useState<any>(null); const [, tick] = useState(0);
+  const [sel, setSel] = useState<any>(null); const [stop, setStop] = useState<any>(null); const [out, setOut] = useState<any>(null); const [, tick] = useState(0);
   const { subscribe } = useLive();
   const load = () => api('/attendance/live').then(setRows);
   useEffect(() => { load(); const off = subscribe(ev => ev === 'attendance' && load()); const t = setInterval(() => tick(x => x + 1), 30000); return () => { off(); clearInterval(t); }; }, []);
@@ -103,13 +103,14 @@ function Today() {
     </div>
     {!rows ? <div className="emp-grid">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="emp-card"><div className="sk" style={{ width: '60%' }} /><div className="sk" /><div className="sk" style={{ width: '40%' }} /></div>)}</div>
       : shown.length === 0 ? <div className="card"><Empty text="No employees match" /></div>
-      : <div className="emp-grid">{shown.map(e => <EmpCard key={e.id} e={e} onClick={() => setSel(e)} onStop={() => setStop(e)} />)}</div>}
+      : <div className="emp-grid">{shown.map(e => <EmpCard key={e.id} e={e} onClick={() => setSel(e)} onStop={() => setStop(e)} onCheckout={() => setOut(e)} />)}</div>}
     {sel && <Detail e={rows!.find(x => x.id === sel.id) || sel} onClose={() => setSel(null)} onStop={() => setStop(rows!.find(x => x.id === sel.id) || sel)} />}
+    {out && <AdminCheckout e={out} onClose={() => setOut(null)} onDone={() => { setOut(null); load(); }} />}
     {stop && <StopExtra e={stop} onClose={() => setStop(null)} onDone={() => { setStop(null); load(); }} />}
   </>);
 }
 
-function EmpCard({ e, onClick, onStop }: { e: any; onClick: () => void; onStop: () => void }) {
+function EmpCard({ e, onClick, onStop, onCheckout }: { e: any; onClick: () => void; onStop: () => void; onCheckout: () => void }) {
   const st = stateOf(e), r = e.record, d = e.day, worked = d?.workMinutes ?? liveMin(r), target = d?.targetMinutes || e.shift?.minWorkMinutes || 480;
   const color = st === 'BREAK' || st === 'AWAY' ? '#E6A23C' : st === 'VISIT' ? '#2F7FC1' : st === 'EXTRA' ? '#7A5AF8' : COL[st] || COL[r?.status] || COL.NOT_IN;
   const pct = Math.min(100, Math.round((worked / target) * 100));
@@ -120,6 +121,7 @@ function EmpCard({ e, onClick, onStop }: { e: any; onClick: () => void; onStop: 
         <span className="badge" style={{ background: color + '1A', color: st === 'NOT_IN' ? 'var(--muted)' : color }}>{['WORKING', 'BREAK', 'AWAY', 'VISIT', 'EXTRA', 'ARRIVED', 'VERIFYING'].includes(st) && <span className="pulse" style={{ background: color, marginRight: 2 }} />}{LABEL[st] || st}</span></div>
       <PresenceLine e={e} />
       {st === 'EXTRA' && <ExtraLine e={e} onStop={onStop} />}
+      {['WORKING', 'BREAK', 'AWAY', 'VISIT'].includes(st) && afterShift(e) && <CheckoutLine e={e} onCheckout={onCheckout} />}
       <div className="times"><div><span>Check-in</span><b>{fmtTime(r?.checkIn)}</b>{vf && <small style={{ display: 'block', fontSize: 11, color: vf.late ? 'var(--danger)' : 'var(--muted)' }}>{vf.text}</small>}</div>
         <div><span>Check-out</span>{r?.checkOut ? <b>{fmtTime(r.checkOut)}</b> : left ? <b style={{ color: st === 'VISIT' ? VISIT : BREAK }} title="Left the office. If they do not come back, this is the check-out time.">Left {fmtTime(left)}</b> : <b>–</b>}</div>
         <div><span>Worked</span><b>{fmtMin(worked)}</b></div></div>
@@ -134,6 +136,47 @@ function EmpCard({ e, onClick, onStop }: { e: any; onClick: () => void; onStop: 
         <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 4 }}><span>{pct}% of {fmtMin(target)}</span>{r?.lateMinutes > 0 ? <span style={{ color: '#9A6516' }}>Late {r.lateMinutes}m</span> : <span>{e.shift ? `${e.shift.startTime}–${e.shift.endTime}` : 'No shift'}</span>}</div></div>
     </div>
   );
+}
+
+/** Past today's shift end (office time). */
+function afterShift(e: any) {
+  const end = e.shift?.endTime; if (!end) return false;
+  const now = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(11, 16);
+  return now >= end;
+}
+
+/** Still checked in after the shift: the admin can check them out (e.g. the phone did not report leaving). */
+function CheckoutLine({ e, onCheckout }: { e: any; onCheckout: () => void }) {
+  const c = '#C0782B';
+  const seen = e.presence?.zoneAt;
+  return <div className="presence" style={{ borderColor: c + '55', background: c + '0F', color: c }} onClick={ev => ev.stopPropagation()}>
+    <Clock size={14} style={{ flexShrink: 0 }} />
+    <span>Still checked in after the shift{seen ? ` · phone last reported ${fmtTime(seen)}` : ''}</span>
+    <button className="btn sm" style={{ marginLeft: 'auto' }} onClick={onCheckout} title="Check out now or at a chosen time"><DoorOpen size={12} />Check out</button>
+  </div>;
+}
+
+/** Admin checks someone out at a chosen time (default: the time they left, or the shift end). Recorded as manual. */
+function AdminCheckout({ e, onClose, onDone }: { e: any; onClose: () => void; onDone: () => void }) {
+  const toast = useToast();
+  const left = leftAt(e.record);
+  const hhmm = (d: string) => new Date(+new Date(d) + 5.5 * 3600e3).toISOString().slice(11, 16);
+  const [time, setTime] = useState(left ? hhmm(left) : e.shift?.endTime || hhmm(new Date().toISOString()));
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true);
+    try {
+      const day = e.record.date.slice(0, 10);
+      await api('/attendance/manual', { method: 'POST', json: { employeeId: e.id, type: 'CHECK_OUT', at: new Date(`${day}T${time}:00+05:30`).toISOString() } });
+      toast(`${e.name} checked out at ${time}`); onDone();
+    } catch (err: any) { toast(err.message, true); } finally { setBusy(false); }
+  }
+  return <Modal title={`Check out ${e.name}`} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!time || busy} onClick={save}>Check out</button></>}>
+    <div className="form">
+      <p className="small full">Checked in {fmtTime(e.record?.checkIn)}.{left ? ` Phone reported leaving at ${fmtTime(left)}.` : e.presence?.zoneAt ? ` Phone last reported ${fmtTime(e.presence.zoneAt)}.` : ''} Choose when they left; worked hours are counted until then. Recorded as a manual check-out.</p>
+      <Field label="Check-out time"><input className="input" type="time" value={time} onChange={ev => setTime(ev.target.value)} /></Field>
+    </div>
+  </Modal>;
 }
 
 /** Extra hours running: since when, last time the phone was seen in the office, and a Stop button for the admin. */
