@@ -25,7 +25,7 @@ export function dayState(e: any, k: string, dow: number, hol: Set<string>, rec: 
   if (hol.has(k)) return 'HOLIDAY';
   if (e.weeklyOffDays.includes(dow)) return 'OFF';
   if (e.leaveDates?.includes(k)) return 'LEAVE'; // approved, also for days still to come
-  if (k > today || k < START) return '';
+  if (k > today || k < START || k < (e.startedOn || '')) return ''; // not absent before they were added
   return k === today ? '' : 'ABSENT';
 }
 

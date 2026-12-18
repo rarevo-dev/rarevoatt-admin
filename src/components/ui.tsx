@@ -4,10 +4,10 @@ import type React from 'react';
 import { X } from 'lucide-react';
 import { initials } from '@/lib/api';
 
-export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean | number }) {
   return (
     <div className="modal-bg" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal" style={wide ? { maxWidth: 820 } : undefined}>
+      <div className="modal" style={wide ? { maxWidth: wide === true ? 820 : wide } : undefined}>
         <div className="modal-head"><h2>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><X size={16} /></button></div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
