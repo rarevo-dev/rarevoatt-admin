@@ -105,8 +105,8 @@ tr:last-child td{border-bottom:none}tbody tr:hover{background:#FBFCFB}
 .empty-state{padding:32px;text-align:center;color:var(--muted)}
 .cred{background:var(--primary-light);border:1px solid #CFE7DA;border-radius:var(--r);padding:12px;font-family:ui-monospace,monospace}
 /* tracking */
-.track-sum{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
-@media (max-width:1100px){.track-sum{grid-template-columns:repeat(3,1fr)}}
+.track-sum{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin-bottom:12px}
+@media (max-width:1200px){.track-sum{grid-template-columns:repeat(4,1fr)}}
 @media (max-width:600px){.track-sum{grid-template-columns:repeat(2,1fr)}}
 .track-sum button{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;text-align:left;cursor:pointer;min-width:0;transition:border-color var(--fast),background var(--fast)}
 .track-sum button.on{border-color:var(--primary);background:var(--primary-light)}

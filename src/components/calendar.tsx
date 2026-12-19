@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, CheckSquare, X, Clock, Trash2, Undo2, MapPin
 import { api, fmtMin, fmtTime, photoUrl, minH } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { DayParts, PART, PartsBar } from '@/components/day-parts';
+import { NowStatus } from '@/components/now-status';
 import { partLabel } from '@/components/leave';
 import { Badge, useToast } from './ui';
 
@@ -63,7 +64,7 @@ export function AttendanceCalendar({ data, month, setMonth, employeeId, onChange
         onClick={() => { if (picking) { if (!future) setPicked(p => (on ? p.filter(d => d !== k) : [...p, k])); } else setSel(k); }}
         onDoubleClick={() => { if (!picking) { setSel(k); setView('day'); } }}>
         <span className="num row" style={{ justifyContent: 'space-between' }}>{n}{picking && !future && <input type="checkbox" readOnly checked={on} style={{ pointerEvents: 'none' }} />}</span>
-        {s && <Badge v={s} />}{x?.checkIn && <span className="muted">{fmtTime(x.checkIn)}–{x.live ? 'now' : x.checkOut ? fmtTime(x.checkOut) : '…'}</span>}{x?.parts?.length > 0 && <PartsBar parts={x.parts} />}
+        {s && <Badge v={s} />}{x?.checkIn && <span className="muted">{fmtTime(x.checkIn)}–{x.live && x.now?.state !== 'CHECKED_OUT' ? 'now' : x.checkOut ? fmtTime(x.checkOut) : '…'}</span>}{x?.parts?.length > 0 && <PartsBar parts={x.parts} />}
         {changed(x) && <span className="small" style={{ color: '#2F7FC1' }}>Changed by admin</span>}{hol[k] && <span className="muted">{hol[k].name}</span>}
       </div>);
   };
@@ -97,8 +98,9 @@ export function AttendanceCalendar({ data, month, setMonth, employeeId, onChange
         <h3 style={{ marginBottom: 10 }}>{new Date(sel + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })}</h3>
         {status(sel) ? <div style={{ display: 'grid', gap: 8 }}>
           <div className="row" style={{ gap: 6 }}><Badge v={status(sel)} />{r?.wfh && status(sel) !== 'WFH' && <Badge v="WFH" />}</div>
+          <NowStatus n={sel === today ? r?.now : null} />
           {r?.parts?.length > 0 && <DayParts parts={r.parts} list />}
-          {[['Check-in', fmtTime(r?.checkIn)], ...(late ? [['Came late by', minH(late)]] : []), ['Check-out', fmtTime(r?.checkOut)], ...(r?.live ? [['In the office now', 'counting…']] : []), ['Total working hours', minH(r?.workMinutes)], ...(r?.afterShift != null && r?.workMinutes > 0 ? [['In the shift', minH(r.workMinutes - r.afterShift)], ['After the shift', minH(r.afterShift)]] : []), ['Extra hours', r?.overtime?.status === 'PENDING' ? `${minH(r.overtime.minutes)} waiting` : minH(r?.overMinutes)], ['Client visit', minH(r?.visitMinutes)], ['Break', fmtMin(r?.breakMinutes)], ...(r?.lateMinutes > 0 ? [['Late time counted', minH(r.lateMinutes)]] : late && r?.checkOut ? [['Late time', 'not counted']] : []), ...(r?.lateMinutes > 0 && r?.checkOut ? [['Late time made up', minH(r.lateMadeUp)], ['Late time remaining', minH(r.lateRemaining)]] : [])].map(([l, v]) => <div key={l} className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">{l}</span><b className="small">{v}</b></div>)}
+          {[['Check-in', fmtTime(r?.checkIn)], ...(late ? [['Came late by', minH(late)]] : []), ['Check-out', fmtTime(r?.checkOut)], ['Total working hours', minH(r?.workMinutes)], ...(r?.afterShift != null && r?.workMinutes > 0 ? [['In the shift', minH(r.workMinutes - r.afterShift)], ['After the shift', minH(r.afterShift)]] : []), ['Extra hours', r?.overtime?.status === 'PENDING' ? `${minH(r.overtime.minutes)} waiting` : minH(r?.overMinutes)], ['Client visit', minH(r?.visitMinutes)], ['Break', fmtMin(r?.breakMinutes)], ...(r?.lateMinutes > 0 ? [['Late time counted', minH(r.lateMinutes)]] : late && r?.checkOut ? [['Late time', 'not counted']] : []), ...(r?.lateMinutes > 0 && r?.checkOut ? [['Late time made up', minH(r.lateMadeUp)], ['Late time remaining', minH(r.lateRemaining)]] : [])].map(([l, v]) => <div key={l} className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">{l}</span><b className="small">{v}</b></div>)}
           <div className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">Verification</span>{r?.verifyStatus ? <Badge v={r.verifyStatus} /> : <b className="small">–</b>}</div>
           {hol[sel] && <div className="small">Holiday: {hol[sel].name}</div>}{leaveOn(sel) && <div className="small">{leaveOn(sel).kind === 'WFH' ? 'Work from home' : `${leaveOn(sel).half ? `Leave (${partLabel(leaveOn(sel))})` : leaveOn(sel).kind === 'EXTRA' ? 'Extra leave' : 'Leave'}: ${leaveOn(sel).leaveType?.name || 'Leave'}`}</div>}
           {changed(r) && <div className="small" style={{ color: '#2F7FC1' }}>Changed by admin{r.adjustments?.length ? ` · ${r.adjustments.length} time range${r.adjustments.length === 1 ? '' : 's'} marked worked` : ''}{r.adjustNote ? ` · "${r.adjustNote}"` : ''}</div>}
@@ -125,6 +127,7 @@ function DayHours({ employeeId, date, setDate, onChanged }: { employeeId: string
   const toast = useToast();
   const { data, reload } = useApi<any>(`/attendance/day/${employeeId}?date=${date}`, [date]);
   const [picked, setPicked] = useState<number[]>([]); const [last, setLast] = useState<number | null>(null);
+  const [tip, setTip] = useState<{ x: number; y: number; t: number } | null>(null);
   const [allHours, setAllHours] = useState(false); const [note, setNote] = useState(''); const [from, setFrom] = useState(''); const [to, setTo] = useState('');
   useEffect(() => { if (date !== todayIST()) return; const t = setInterval(reload, 60000); return () => clearInterval(t); }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
   const tz = data?.timezone || 'Asia/Kolkata';
@@ -154,6 +157,21 @@ function DayHours({ employeeId, date, setDate, onChanged }: { employeeId: string
   const visits: any[] = data?.visits || [], ms = (x: string) => +new Date(x);
   // Minutes really away at the client inside this visit.
   const away = (v: any) => Math.round((data?.parts || []).filter((p: any) => p.kind === 'VISIT').reduce((t: number, p: any) => t + Math.max(0, Math.min(ms(p.to), ms(v.toAt)) - Math.max(ms(p.from), ms(v.fromAt))), 0) / 6e4);
+  // What a moment of the day was, for the text at the cursor: the coloured part, or what an empty space means.
+  function at(t: number): { c: string; title: string; text: string; visits: any[] } {
+    const span = (a: number, b: number) => `${fmtTime(new Date(a).toISOString())} – ${fmtTime(new Date(b).toISOString())} (${b - a < 6e4 ? 'under 1 min' : b - a < 36e5 ? `${Math.round((b - a) / 6e4)} min` : fmtMin(Math.round((b - a) / 6e4))})`;
+    const on = visits.filter(v => ms(v.fromAt) <= t && t < ms(v.toAt)), rec = data?.record, main = segs.filter(s => s.kind !== 'admin').sort((a, b) => a.a - b.a), s = main.find(s => s.a <= t && t < s.b), m = segs.find(s => s.kind === 'admin' && s.a <= t && t < s.b);
+    const of = (c: string, title: string, text: string) => ({ c, title: m ? `${title} · marked as worked by admin` : title, text, visits: on });
+    if (s) return of(KINDS[s.kind][1], KINDS[s.kind][0], span(s.a, s.b));
+    const prev = main.filter(s => s.b <= t).at(-1), next = main.find(s => s.a > t), start = dayStart + sStart * 6e4, end = dayStart + sEnd * 6e4;
+    if (t > Date.now()) return of('#B9C7BF', 'Still to come', '');
+    if (prev && next) return prev.b >= end ? of('#B9C7BF', 'Checked out, not in the office', span(prev.b, next.a)) : of(PART.OUT[1], 'Out of office', `${span(prev.b, next.a)}${next.a - prev.b <= 15 * 6e4 ? ', a short step out' : ''}`);
+    if (!main.length) return of('#B9C7BF', t < start || t >= end ? 'Outside the shift' : 'Nothing recorded', '');
+    if (!prev) return of('#B9C7BF', t < start ? 'Before the shift' : 'Not here yet', t < start ? `The shift starts at ${fmtTime(new Date(start).toISOString())}` : '');
+    return of('#B9C7BF', rec?.checkOut ? 'Checked out' : 'Not in the office', `since ${fmtTime(new Date(prev.b).toISOString())}`);
+  }
+  // Short steps out between two parts, so they are coloured and not just an empty space.
+  const steps = segs.filter(s => s.kind !== 'admin').sort((a, b) => a.a - b.a).flatMap((s, i, l) => { const n = l[i + 1]; return n && n.a - s.b >= 1000 && s.b < dayStart + sEnd * 6e4 ? [{ a: s.b, b: n.a, kind: 'OUT' }] : []; });
   const pad = (n: number) => String(n).padStart(2, '0');
 
   function click(h: number, shift: boolean) {
@@ -179,17 +197,22 @@ function DayHours({ employeeId, date, setDate, onChanged }: { employeeId: string
     {!data?.record?.checkIn && sumOf('LATE') > 0 && <div className="small" style={{ marginBottom: 8, fontWeight: 600, color: PART.LATE[1] }}>Not checked in yet: late by {fmtMin(sumOf('LATE'))} so far</div>}
     {data?.presence?.arrivedAt && <div className="small row" style={{ gap: 4, marginBottom: 8 }}><MapPin size={12} />Reached the office at <b>{fmtTime(data.presence.arrivedAt)}</b>{data.record?.checkIn ? ' (used as check-in time when the shift uses arrival time)' : ' · did not check in'}{data.presence.leftAt ? ` · left at ${fmtTime(data.presence.leftAt)}` : ''}</div>}
 
+    {tip && (() => { const i = at(tip.t); return <div style={{ position: 'fixed', zIndex: 60, left: Math.min(tip.x + 14, window.innerWidth - 300), top: tip.y + 18, maxWidth: 290, pointerEvents: 'none', background: '#1F2A24', color: '#fff', borderRadius: 8, padding: '8px 10px', fontSize: 12, lineHeight: 1.45, boxShadow: '0 6px 20px rgba(0,0,0,.25)' }}>
+      <div style={{ opacity: .7 }}>{fmtTime(new Date(tip.t).toISOString())}</div>
+      <div className="row" style={{ gap: 6 }}><i style={{ width: 9, height: 9, borderRadius: 2, background: i.c, flexShrink: 0 }} /><b>{i.title}</b></div>{i.text && <div>{i.text}</div>}
+      {i.visits.map(v => <div key={v.id} style={{ marginTop: 4, color: '#7FD8EE' }}>Client visit {v.client}: {fmtTime(v.fromAt)} – {fmtTime(v.toAt)}, {v.status === 'APPROVED' ? 'approved' : 'waiting for approval'}</div>)}</div>; })()}
+    {data?.now && <div style={{ marginBottom: 8 }}><NowStatus n={data.now} /></div>}
     {data && !isFuture && !visits.length && <div className="small muted" style={{ marginBottom: 8 }}>No client visit on this day.</div>}
-    {visits.map(v => { const m = away(v), ok = v.status === 'APPROVED'; return <div key={v.id} className="small" style={{ marginBottom: 8, padding: '6px 8px', borderLeft: `3px solid ${PART.VISIT[1]}`, background: PART.VISIT[1] + '14', borderRadius: 3 }}><b style={{ color: PART.VISIT[1] }}>Client visit: {v.client}</b> · {fmtTime(v.fromAt)} – {fmtTime(v.toAt)} ({fmtMin(Math.round((ms(v.toAt) - ms(v.fromAt)) / 6e4))}) · {!ok ? <b style={{ color: '#B45309' }}>waiting for your approval</b> : m > 0 ? <>approved, away <b>{fmtMin(m)}</b></> : ms(v.fromAt) > Date.now() ? 'approved, not started yet' : 'approved, but the phone did not leave the office in this time, so it counts as office work'}</div>; })}
+    {visits.map(v => { const m = away(v), ok = v.status === 'APPROVED'; return <div key={v.id} className="small" style={{ marginBottom: 8, padding: '6px 8px', borderLeft: `3px solid ${PART.VISIT[1]}`, background: PART.VISIT[1] + '14', borderRadius: 3 }}><b style={{ color: PART.VISIT[1] }}>Client visit: {v.client}</b> · {fmtTime(v.fromAt)} – {fmtTime(v.toAt)} ({fmtMin(Math.round((ms(v.toAt) - ms(v.fromAt)) / 6e4))}) · {!ok ? <b style={{ color: '#B45309' }}>waiting for your approval</b> : m > 0 ? <>approved, away <b>{fmtMin(m)}</b></> : ms(v.fromAt) > Date.now() ? 'approved, not started yet' : data?.record?.checkIn ? 'approved, but the phone did not leave the office in this time, so it counts as office work' : 'approved'}</div>; })}
     <div style={{ display: 'grid', gap: 3 }}>
       {hours.map(h => {
         const a0 = dayStart + h * 36e5, a1 = a0 + 36e5, on = picked.includes(h);
         const inShift = h * 60 + 60 > sStart && h * 60 < sEnd;
         return <div key={h} className="row" style={{ gap: 8, cursor: isFuture ? 'default' : 'pointer', userSelect: 'none' }} onClick={e => click(h, e.shiftKey)}>
           <span className="small muted" style={{ width: 44, textAlign: 'right' }}>{pad(h)}:00</span>
-          <div style={{ position: 'relative', flex: 1, height: 26, borderRadius: 4, border: `1px solid ${on ? 'var(--primary)' : 'var(--border)'}`, background: on ? 'var(--primary-light)' : inShift ? '#fff' : '#F6F8F7', overflow: 'hidden' }}>
-            {segs.filter(s => s.b > a0 && s.a < a1).map((s, i) => { const l = Math.max(s.a, a0), r = Math.min(s.b, a1); const wide = (r - l) / 36e5; return <i key={i} title={`${KINDS[s.kind][0]} ${fmtTime(new Date(l).toISOString())}–${fmtTime(new Date(r).toISOString())}`} style={{ position: 'absolute', top: s.kind === 'admin' ? 18 : 2, height: s.kind === 'admin' ? 5 : 15, fontStyle: 'normal', fontSize: 10, lineHeight: '15px', fontWeight: 600, color: '#fff', paddingLeft: wide > .15 ? 5 : 0, overflow: 'hidden', whiteSpace: 'nowrap', left: `${((l - a0) / 36e5) * 100}%`, width: `${((r - l) / 36e5) * 100}%`, background: KINDS[s.kind][1], borderRadius: 2, boxSizing: 'border-box' }}>{s.kind !== 'WORK' && s.kind !== 'admin' && wide > .15 ? KINDS[s.kind][0] : ''}</i>; })}
-            {visits.filter(v => ms(v.toAt) > a0 && ms(v.fromAt) < a1).map(v => { const l = Math.max(ms(v.fromAt), a0), r = Math.min(ms(v.toAt), a1); return <i key={v.id} title={`Client visit ${v.client} ${fmtTime(v.fromAt)} – ${fmtTime(v.toAt)} (${v.status === 'APPROVED' ? 'approved' : 'waiting'})`} style={{ position: 'absolute', top: 18, height: 6, left: `${((l - a0) / 36e5) * 100}%`, width: `${((r - l) / 36e5) * 100}%`, border: `1.5px ${v.status === 'APPROVED' ? 'solid' : 'dashed'} ${PART.VISIT[1]}`, background: PART.VISIT[1] + '33', borderRadius: 2, boxSizing: 'border-box' }} />; })}
+          <div onMouseMove={e => { const b = e.currentTarget.getBoundingClientRect(); setTip({ x: e.clientX, y: e.clientY, t: a0 + Math.min(.9999, Math.max(0, (e.clientX - b.left) / b.width)) * 36e5 }); }} onMouseLeave={() => setTip(null)} style={{ position: 'relative', flex: 1, height: 26, borderRadius: 4, border: `1px solid ${on ? 'var(--primary)' : 'var(--border)'}`, background: on ? 'var(--primary-light)' : inShift ? '#fff' : '#F6F8F7', overflow: 'hidden' }}>
+            {[...segs, ...steps].filter(s => s.b > a0 && s.a < a1).map((s, i) => { const l = Math.max(s.a, a0), r = Math.min(s.b, a1); const wide = (r - l) / 36e5; return <i key={i} style={{ position: 'absolute', top: s.kind === 'admin' ? 18 : 2, height: s.kind === 'admin' ? 5 : 15, fontStyle: 'normal', fontSize: 10, lineHeight: '15px', fontWeight: 600, color: '#fff', paddingLeft: wide > .15 ? 5 : 0, overflow: 'hidden', whiteSpace: 'nowrap', left: `${((l - a0) / 36e5) * 100}%`, width: `max(3px, ${((r - l) / 36e5) * 100}%)`, background: KINDS[s.kind][1], borderRadius: 2, boxSizing: 'border-box' }}>{s.kind !== 'WORK' && s.kind !== 'admin' && wide > .15 ? KINDS[s.kind][0] : ''}</i>; })}
+            {visits.filter(v => ms(v.toAt) > a0 && ms(v.fromAt) < a1).map(v => { const l = Math.max(ms(v.fromAt), a0), r = Math.min(ms(v.toAt), a1); return <i key={v.id} style={{ position: 'absolute', top: 18, height: 6, left: `${((l - a0) / 36e5) * 100}%`, width: `${((r - l) / 36e5) * 100}%`, border: `1.5px ${v.status === 'APPROVED' ? 'solid' : 'dashed'} ${PART.VISIT[1]}`, background: PART.VISIT[1] + '33', borderRadius: 2, boxSizing: 'border-box' }} />; })}
           </div>
           <input type="checkbox" readOnly checked={on} disabled={isFuture} style={{ pointerEvents: 'none' }} />
         </div>;
