@@ -19,14 +19,16 @@ export default function Reports() {
   const byStatus = Object.entries((data || []).reduce((a: any, r) => ((a[r.status] = (a[r.status] || 0) + 1), a), {})).map(([name, value]) => ({ name, value }));
   const byEmp = Object.values((data || []).reduce((a: any, r) => { const k = r.employee.employeeCode; a[k] ??= { name: r.employee.name, minutes: 0, days: 0, late: 0 }; a[k].minutes += r.workMinutes; if (r.checkIn) a[k].days++; if (r.lateMinutes) a[k].late++; return a; }, {})) as any[];
   byEmp.sort((a, b) => b.minutes - a.minutes);
+  const late = new Set((data || []).filter(r => r.lateMinutes).map(r => r.employeeId ?? r.employee.employeeCode)).size;
+  const one = byEmp.length === 1 ? byEmp[0] : null;
   const tot = byEmp.reduce((s, e) => s + e.minutes, 0);
   async function exp(fmt: string, q = qs) { try { await download(`/reports/export?${q}&format=${fmt}`, `attendance-report.${fmt}`); } catch (e: any) { toast(e.message, true); } }
   return (<>
     <div className="page-head"><h1>Reports & Analytics</h1><div className="row"><div className="tabs"><button className={tab === 'charts' ? 'on' : ''} onClick={() => setTab('charts')}>Analytics</button><button className={tab === 'records' ? 'on' : ''} onClick={() => setTab('records')}>Records</button></div>{tab === 'charts' && <><button className="btn" onClick={() => exp('xlsx')}><FileSpreadsheet size={15} />Export Excel</button><button className="btn" onClick={() => exp('pdf')}><FileText size={15} />Export PDF</button></>}</div></div>
     {tab === 'records' ? <RecordsReport onExport={exp} /> : <>
     <RecordFilters f={f} set={setF} />
-    <div className="grid stats" style={{ gridTemplateColumns: 'repeat(4,1fr)', marginBottom: 12 }}>
-      {[['Records', data?.length ?? 0], ['Total hours worked', fmtMin(tot)], ['Avg hours / day', fmtMin(Math.round(tot / Math.max(1, byEmp.reduce((s, e) => s + e.days, 0))))], ['Late arrivals', byEmp.reduce((s, e) => s + e.late, 0)]].map(([l, v]) => <div key={l as string} className="card stat"><span className="muted small">{l}</span><div className="v">{v}</div></div>)}
+    <div className="grid stats" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', marginBottom: 12 }}>
+      {[['Employees', byEmp.length, one ? one.name : 'with records in this filter'], ['Records', data?.length ?? 0, ''], ['Total hours worked', fmtMin(tot), ''], ['Avg hours / day', fmtMin(Math.round(tot / Math.max(1, byEmp.reduce((s, e) => s + e.days, 0)))), ''], ['Late arrivals', byEmp.reduce((s, e) => s + e.late, 0), one ? '' : `${late} employee${late === 1 ? '' : 's'}`]].map(([l, v, sub]) => <div key={l as string} className="card stat"><span className="muted small">{l}</span><div className="v">{v}</div>{sub && <span className="muted small">{sub}</span>}</div>)}
     </div>
     <div className="grid g3">
       <div className="card"><div className="card-head"><h2>Status breakdown</h2></div>{byStatus.length ? <ResponsiveContainer width="100%" height={220}><PieChart><Pie data={byStatus} dataKey="value" nameKey="name" innerRadius={50} outerRadius={80} paddingAngle={2}>{byStatus.map(s => <Cell key={s.name} fill={COL[s.name]} />)}</Pie><Tooltip /></PieChart></ResponsiveContainer> : <Empty text="No data" />}

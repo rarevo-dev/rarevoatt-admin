@@ -4,6 +4,7 @@ import { Check, X, Plus, Trash2, Pencil, Save, Star, BookOpen, PlusCircle, BarCh
 import { api, fmtDate, fmtDT } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Badge, Empty, Field, Modal, SkeletonRows, useToast, EmpLink } from '@/components/ui';
+import { ChangedLine, LeaveRequestEdit } from '@/components/request-edit';
 import { HolidaysTab } from '@/components/holidays';
 import { DayChips, SetBalanceModal, EmployeePolicyModal, PolicyModal, AdjustModal, LedgerModal, LeaveDashboard, KindBadge, KIND_LABEL, n2, Bal, reqDays, LeaveEditModal, partLabel, partWeight, timeLabel } from '@/components/leave';
 
@@ -16,7 +17,7 @@ export default function Leave() {
   const policy = useApi<any>('/leave/policy'); const balances = useApi<any[]>('/leave/balances'); const pols = useApi<any[]>('/leave/policies');
   const [polM, setPolM] = useState<any>(null); const [adj, setAdj] = useState<any>(null); const [ledger, setLedger] = useState<any>(null); const [picked, setPicked] = useState<string[]>([]);
   const [pol, setPol] = useState<any>(null); const [dash, setDash] = useState<any>(null);
-  const [m, setM] = useState<any>(null); const [dec, setDec] = useState<any>(null); const [empPol, setEmpPol] = useState<any>(null); const [setBal, setSetBal] = useState<any>(null); const [editL, setEditL] = useState<any>(null);
+  const [m, setM] = useState<any>(null); const [dec, setDec] = useState<any>(null); const [edit, setEdit] = useState<any[] | null>(null); const [empPol, setEmpPol] = useState<any>(null); const [setBal, setSetBal] = useState<any>(null); const [editL, setEditL] = useState<any>(null);
   useEffect(() => { if (policy.data) setPol({ ...policy.data }); }, [policy.data]);
 
   async function decide() {
@@ -66,10 +67,10 @@ export default function Leave() {
       <div className="table-wrap"><table><thead><tr><th>Employee</th><th>Request</th><th>Days</th><th>Paid / LOP</th><th>Reason</th><th>Status</th><th></th></tr></thead>
         <tbody>{reqs.loading && !reqs.data ? <SkeletonRows cols={7} /> : reqs.data?.length ? reqs.data.map(r => <tr key={r.id}><td><EmpLink id={r.employeeId} name={r.employee.name} /> <button className="icon-btn" style={{ display: 'inline-flex', verticalAlign: 'middle' }} title="Leave dashboard" onClick={() => setDash({ id: r.employeeId, ...r.employee })}><BarChart3 size={14} /></button> <span className="muted small">{r.employee.employeeCode}</span><div className="small muted">{fmtDT(r.createdAt)}</div></td>
           <td><KindBadge r={r} />{r.leaveType && <div className="small">{r.leaveType.name}</div>}</td>
-          <td style={{ whiteSpace: 'normal', maxWidth: 260 }}><DayChips r={r} /></td>
+          <td style={{ whiteSpace: 'normal', maxWidth: 260 }}><DayChips r={r} /><ChangedLine r={r} /></td>
           <td>{r.kind === 'WFH' ? '–' : r.status === 'PENDING' && r.kind === 'EXTRA' ? <span className="muted small">You decide</span> : <>{r.paidDays} paid{r.lopDays > 0 && <> · <span className="lop">{r.lopDays} LOP</span></>}</>}</td>
           <td style={{ whiteSpace: 'normal', maxWidth: 260 }}>{r.reason || '–'}{r.adminNote && <div className="small muted">Your note: {r.adminNote}</div>}</td><td><Badge v={r.status} /></td>
-          <td>{r.status === 'APPROVED' && <button className="btn sm" title="Cancel this leave; the days go back to the balance" onClick={async () => { const note = prompt(`Cancel ${r.employee.name}'s ${KIND_LABEL[r.kind].toLowerCase()}? The days go back to their balance.\n\nNote to the employee (optional):`); if (note === null) return; try { await api(`/leave/requests/${r.id}/cancel`, { method: 'POST', json: { note: note || undefined } }); toast('Leave cancelled, days given back'); reqs.reload(); balances.reload(); } catch (e: any) { toast(e.message, true); } }}><X size={13} />Cancel</button>}{r.status === 'PENDING' && <div className="row" style={{ gap: 4 }}><button className="btn sm" onClick={() => setDec({ r, status: 'APPROVED', extraPaid: true })}><Check size={13} />Approve</button><button className="btn sm danger" onClick={() => setDec({ r, status: 'REJECTED' })}><X size={13} />Reject</button></div>}</td></tr>) : <tr><td colSpan={7}><Empty text="No requests" /></td></tr>}</tbody></table></div>
+          <td><div className="row" style={{ gap: 4 }}>{['APPROVED', 'PENDING'].includes(r.status) && <button className="btn sm" title="Change the dates, half day or hours" onClick={() => setEdit(r.groupId ? reqs.data!.filter(x => x.groupId === r.groupId && x.status === r.status) : [r])}><Pencil size={13} />Edit</button>}{r.status === 'APPROVED' && <button className="btn sm" title="Cancel this leave; the days go back to the balance" onClick={async () => { const note = prompt(`Cancel ${r.employee.name}'s ${KIND_LABEL[r.kind].toLowerCase()}? The days go back to their balance.\n\nNote to the employee (optional):`); if (note === null) return; try { await api(`/leave/requests/${r.id}/cancel`, { method: 'POST', json: { note: note || undefined } }); toast('Leave cancelled, days given back'); reqs.reload(); balances.reload(); } catch (e: any) { toast(e.message, true); } }}><X size={13} />Cancel</button>}{r.status === 'PENDING' && <div className="row" style={{ gap: 4 }}><button className="btn sm" onClick={() => setDec({ r, status: 'APPROVED', extraPaid: true })}><Check size={13} />Approve</button><button className="btn sm danger" onClick={() => setDec({ r, status: 'REJECTED' })}><X size={13} />Reject</button></div>}</div></td></tr>) : <tr><td colSpan={7}><Empty text="No requests" /></td></tr>}</tbody></table></div>
     </>}
     {tab === 'types' && <>
       <div className="card" style={{ marginBottom: 14 }}>
@@ -111,6 +112,7 @@ export default function Leave() {
     {adj && <AdjustModal employee={adj} year={year} onClose={() => setAdj(null)} onSaved={balances.reload} />}
     {ledger && <LedgerModal employee={ledger} year={year} onClose={() => setLedger(null)} />}
     {empPol && <EmployeePolicyModal employee={empPol} onClose={() => setEmpPol(null)} onSaved={reloadAll} />}
+    {edit && <LeaveRequestEdit rows={edit} onClose={() => setEdit(null)} onDone={() => { reqs.reload(); balances.reload(); mrep.reload(); }} />}
     {dec && <Modal title={`${dec.status === 'APPROVED' ? 'Approve' : 'Reject'} ${KIND_LABEL[dec.r.kind].toLowerCase()}`} onClose={() => setDec(null)} footer={<><button className="btn" onClick={() => setDec(null)}>Cancel</button><button className={`btn ${dec.status === 'APPROVED' ? 'primary' : 'danger'}`} onClick={decide}>{dec.status === 'APPROVED' ? 'Approve' : 'Reject'}</button></>}>
       <p style={{ marginBottom: 8 }}><b>{dec.r.employee.name}</b>: {KIND_LABEL[dec.r.kind]}{dec.r.leaveType ? ` (${dec.r.leaveType.name})` : ''}, {n2((dec.r.groupId ? (reqs.data || []).filter(x => x.groupId === dec.r.groupId) : [dec.r]).reduce((t: number, x: any) => t + reqDays(x).length * partWeight(x), 0))} day(s).</p>
       {dec.r.groupId ? <>{(reqs.data || []).filter(x => x.groupId === dec.r.groupId).map(x => <div key={x.id} className="row small" style={{ gap: 8, marginBottom: 4 }}><b style={{ minWidth: 210 }}>{partLabel(x) || `Full day${x.time ? ` ${timeLabel(x.time)}` : ''}`}</b><DayChips r={{ ...x, half: null }} /></div>)}<p className="small muted">Asked for together: your answer is for all of these dates.</p></> : <DayChips r={dec.r} />}

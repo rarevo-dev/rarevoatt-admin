@@ -48,7 +48,7 @@ export function PeriodHours({ id, name, year, month }: { id: string; name: strin
             {data.days.map((d: any) => <Cell key={d.date} d={d} on={d.date === picked} onClick={() => setPicked(d.date)} />)}
             {Array.from({ length: (7 - new Date(data.end + 'T00:00:00Z').getUTCDay()) % 7 }, (_, i) => <div key={'y' + i} style={{ borderRight: LINE, borderBottom: LINE }} />)}
           </div></div>)}
-      {sel && <DaySummary d={sel} />}
+      {sel && <DaySummary d={sel} name={name} onDone={reload} />}
       {ok && <HoursBars need={p === 'year' ? 0 : Math.max(0, ...data.days.map((d: any) => d.scheduled))} picked={picked} onPick={k => { if (p === 'year') { setDate(`${k}-01`); setP('month'); } else setPicked(k); }}
         bars={p === 'year' ? data.months.map((m: any) => ({ key: m.month, label: day(m.month + '-01', { month: 'short' }), title: day(m.month + '-01', { month: 'long' }), shift: m.totals.inShift, after: m.totals.afterShift })) : data.days.map((d: any) => ({ key: d.date, label: String(+d.date.slice(8)), title: day(d.date, { weekday: 'short', day: 'numeric', month: 'short' }), shift: d.inShift, after: d.afterShift }))} />}
     </>}
