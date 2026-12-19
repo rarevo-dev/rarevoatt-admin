@@ -1,9 +1,9 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, CheckSquare, X, Clock, Trash2, Undo2, MapPin } from 'lucide-react';
 import { api, fmtMin, fmtTime, photoUrl, minH } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
-import { DayParts } from '@/components/day-parts';
+import { DayParts, PART, PartsBar } from '@/components/day-parts';
 import { partLabel } from '@/components/leave';
 import { Badge, useToast } from './ui';
 
@@ -44,7 +44,7 @@ export function AttendanceCalendar({ data, month, setMonth, employeeId, onChange
   const selDate = new Date(sel + 'T00:00:00Z');
   const weekStart = new Date(+selDate - selDate.getUTCDay() * 864e5);
   const weekKeys = Array.from({ length: 7 }, (_, i) => new Date(+weekStart + i * 864e5).toISOString().slice(0, 10));
-  const r = rec[sel];
+  const r = rec[sel], late = r?.parts?.find((p: any) => p.kind === 'LATE')?.minutes || 0;
 
   async function run(fn: () => Promise<any>, ok: string) {
     setBusy(true);
@@ -63,7 +63,7 @@ export function AttendanceCalendar({ data, month, setMonth, employeeId, onChange
         onClick={() => { if (picking) { if (!future) setPicked(p => (on ? p.filter(d => d !== k) : [...p, k])); } else setSel(k); }}
         onDoubleClick={() => { if (!picking) { setSel(k); setView('day'); } }}>
         <span className="num row" style={{ justifyContent: 'space-between' }}>{n}{picking && !future && <input type="checkbox" readOnly checked={on} style={{ pointerEvents: 'none' }} />}</span>
-        {s && <Badge v={s} />}{x?.checkIn && <span className="muted">{fmtTime(x.checkIn)}–{x.checkOut ? fmtTime(x.checkOut) : '…'}</span>}
+        {s && <Badge v={s} />}{x?.checkIn && <span className="muted">{fmtTime(x.checkIn)}–{x.live ? 'now' : x.checkOut ? fmtTime(x.checkOut) : '…'}</span>}{x?.parts?.length > 0 && <PartsBar parts={x.parts} />}
         {changed(x) && <span className="small" style={{ color: '#2F7FC1' }}>Changed by admin</span>}{hol[k] && <span className="muted">{hol[k].name}</span>}
       </div>);
   };
@@ -98,7 +98,7 @@ export function AttendanceCalendar({ data, month, setMonth, employeeId, onChange
         {status(sel) ? <div style={{ display: 'grid', gap: 8 }}>
           <div className="row" style={{ gap: 6 }}><Badge v={status(sel)} />{r?.wfh && status(sel) !== 'WFH' && <Badge v="WFH" />}</div>
           {r?.parts?.length > 0 && <DayParts parts={r.parts} list />}
-          {[['Check-in', fmtTime(r?.checkIn)], ['Check-out', fmtTime(r?.checkOut)], ['Total working hours', minH(r?.workMinutes)], ...(r?.afterShift != null && r?.workMinutes > 0 ? [['In the shift', minH(r.workMinutes - r.afterShift)], ['After the shift', minH(r.afterShift)]] : []), ['Extra hours', minH(r?.overMinutes)], ['Break', fmtMin(r?.breakMinutes)], ['Late by', minH(r?.lateMinutes)], ...(r?.lateMinutes > 0 && r?.checkOut ? [['Late time made up', minH(r.lateMadeUp)], ['Late time remaining', minH(r.lateRemaining)]] : [])].map(([l, v]) => <div key={l} className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">{l}</span><b className="small">{v}</b></div>)}
+          {[['Check-in', fmtTime(r?.checkIn)], ...(late ? [['Came late by', minH(late)]] : []), ['Check-out', fmtTime(r?.checkOut)], ...(r?.live ? [['In the office now', 'counting…']] : []), ['Total working hours', minH(r?.workMinutes)], ...(r?.afterShift != null && r?.workMinutes > 0 ? [['In the shift', minH(r.workMinutes - r.afterShift)], ['After the shift', minH(r.afterShift)]] : []), ['Extra hours', r?.overtime?.status === 'PENDING' ? `${minH(r.overtime.minutes)} waiting` : minH(r?.overMinutes)], ['Client visit', minH(r?.visitMinutes)], ['Break', fmtMin(r?.breakMinutes)], ...(r?.lateMinutes > 0 ? [['Late time counted', minH(r.lateMinutes)]] : late && r?.checkOut ? [['Late time', 'not counted']] : []), ...(r?.lateMinutes > 0 && r?.checkOut ? [['Late time made up', minH(r.lateMadeUp)], ['Late time remaining', minH(r.lateRemaining)]] : [])].map(([l, v]) => <div key={l} className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">{l}</span><b className="small">{v}</b></div>)}
           <div className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">Verification</span>{r?.verifyStatus ? <Badge v={r.verifyStatus} /> : <b className="small">–</b>}</div>
           {hol[sel] && <div className="small">Holiday: {hol[sel].name}</div>}{leaveOn(sel) && <div className="small">{leaveOn(sel).kind === 'WFH' ? 'Work from home' : `${leaveOn(sel).half ? `Leave (${partLabel(leaveOn(sel))})` : leaveOn(sel).kind === 'EXTRA' ? 'Extra leave' : 'Leave'}: ${leaveOn(sel).leaveType?.name || 'Leave'}`}</div>}
           {changed(r) && <div className="small" style={{ color: '#2F7FC1' }}>Changed by admin{r.adjustments?.length ? ` · ${r.adjustments.length} time range${r.adjustments.length === 1 ? '' : 's'} marked worked` : ''}{r.adjustNote ? ` · "${r.adjustNote}"` : ''}</div>}
@@ -126,23 +126,16 @@ function DayHours({ employeeId, date, setDate, onChanged }: { employeeId: string
   const { data, reload } = useApi<any>(`/attendance/day/${employeeId}?date=${date}`, [date]);
   const [picked, setPicked] = useState<number[]>([]); const [last, setLast] = useState<number | null>(null);
   const [allHours, setAllHours] = useState(false); const [note, setNote] = useState(''); const [from, setFrom] = useState(''); const [to, setTo] = useState('');
+  useEffect(() => { if (date !== todayIST()) return; const t = setInterval(reload, 60000); return () => clearInterval(t); }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
   const tz = data?.timezone || 'Asia/Kolkata';
   const dayStart = Date.parse(date + 'T00:00:00Z') - tzOffset(date, tz) * 60000;
   const isFuture = date > todayIST();
 
   // Time ranges (ms) of the day by kind.
   const segs = useMemo(() => {
-    const out: { a: number; b: number; kind: 'work' | 'out' | 'admin' | 'arrived' }[] = [];
-    const rec = data?.record, evs = rec?.events || [];
-    if (rec?.checkIn) {
-      const end = rec.checkOut ? +new Date(rec.checkOut) : Math.min(Date.now(), dayStart + 864e5);
-      const brk: [number, number][] = []; let bs: number | null = null;
-      for (const e of evs) { if (e.type === 'BREAK_START' && bs == null) bs = +new Date(e.at); if (e.type === 'BREAK_END' && bs != null) { brk.push([bs, +new Date(e.at)]); bs = null; } }
-      if (bs != null) brk.push([bs, end]);
-      let t = +new Date(rec.checkIn);
-      for (const [a, b] of brk.sort((x, y) => x[0] - y[0])) { if (a > t) out.push({ a: t, b: Math.min(a, end), kind: 'work' }); out.push({ a, b: Math.min(b, end), kind: 'out' }); t = Math.max(t, b); }
-      if (end > t) out.push({ a: t, b: end, kind: 'work' });
-    } else if (data?.presence?.arrivedAt) {
+    const out: { a: number; b: number; kind: string }[] = (data?.parts || []).map((p: any) => ({ a: +new Date(p.from), b: +new Date(p.to), kind: p.kind }));
+    const rec = data?.record;
+    if (!rec?.checkIn && data?.presence?.arrivedAt) {
       // Reached the office but never checked in: show where they were as a placeholder.
       const a = +new Date(data.presence.arrivedAt), b = data.presence.leftAt ? +new Date(data.presence.leftAt) : Math.min(Date.now(), dayStart + 864e5);
       if (b > a) out.push({ a, b, kind: 'arrived' });
@@ -156,7 +149,8 @@ function DayHours({ employeeId, date, setDate, onChanged }: { employeeId: string
   const used = segs.map(s => [Math.floor((s.a - dayStart) / 36e5), Math.ceil((s.b - dayStart) / 36e5)]);
   const lo = allHours ? 0 : Math.max(0, Math.min(Math.floor(sStart / 60) - 1, ...used.map(u => u[0]))), hi = allHours ? 24 : Math.min(24, Math.max(Math.ceil(sEnd / 60) + 1, ...used.map(u => u[1])));
   const hours = Array.from({ length: hi - lo }, (_, i) => lo + i);
-  const COL = { work: '#16845B', out: '#E6A23C', admin: '#2F7FC1', arrived: '#B9C7BF' } as const;
+  const KINDS: Record<string, [string, string]> = { ...PART, admin: ['Marked by admin', '#2F7FC1'], arrived: ['At office, not checked in', '#B9C7BF'] }, COL = { admin: '#2F7FC1' };
+  const sumOf = (k: string) => (data?.parts || []).filter((p: any) => p.kind === k).reduce((t: number, p: any) => t + p.minutes, 0);
   const pad = (n: number) => String(n).padStart(2, '0');
 
   function click(h: number, shift: boolean) {
@@ -176,9 +170,10 @@ function DayHours({ employeeId, date, setDate, onChanged }: { employeeId: string
   return <div className="card">
     <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
       <div className="row"><button className="icon-btn" onClick={() => step(-1)}><ChevronLeft size={16} /></button><input type="date" className="input" style={{ maxWidth: 170 }} value={date} onChange={e => e.target.value && setDate(e.target.value)} /><button className="icon-btn" onClick={() => step(1)}><ChevronRight size={16} /></button></div>
-      <div className="row small" style={{ gap: 10 }}>{(['work', 'out', 'admin', 'arrived'] as const).map(k => <span key={k} className="row" style={{ gap: 4 }}><i style={{ width: 10, height: 10, borderRadius: 2, background: COL[k], display: 'inline-block' }} />{({ work: 'Worked', out: 'Out / break', admin: 'Marked by admin', arrived: 'At office, not checked in' })[k]}</span>)}</div>
+      <div className="row small" style={{ gap: 10, flexWrap: 'wrap' }}>{Object.entries(KINDS).map(([k, [l, c]]) => <span key={k} className="row" style={{ gap: 4 }}><i style={{ width: 10, height: 10, borderRadius: 2, background: c, display: 'inline-block' }} />{l}</span>)}</div>
     </div>
-    {d && <div className="row small" style={{ gap: 14, marginBottom: 8, flexWrap: 'wrap' }}><span>Worked <b>{fmtMin(d.workMinutes)}</b></span><span>Break <b>{fmtMin(d.breakMinutes)}</b> of {fmtMin(d.breakAllowed)}</span>{d.exitCount > 0 && <span>Out <b>{d.exitCount}×</b></span>}{d.manualMinutes > 0 && <span style={{ color: COL.admin }}>Marked by admin <b>{fmtMin(d.manualMinutes)}</b></span>}</div>}
+    {d && <div className="row small" style={{ gap: 14, marginBottom: 8, flexWrap: 'wrap' }}><span>Worked <b>{fmtMin(d.workMinutes)}</b></span><span>Break <b>{fmtMin(d.breakMinutes)}</b> of {fmtMin(d.breakAllowed)}</span>{(['LATE', 'VISIT', 'OUT', 'EXTRA', 'LOP'] as const).map(k => sumOf(k) > 0 && <span key={k} style={{ color: PART[k][1] }}>{PART[k][0]} <b>{fmtMin(sumOf(k))}</b></span>)}{d.exitCount > 0 && <span>Out <b>{d.exitCount}×</b></span>}{d.manualMinutes > 0 && <span style={{ color: COL.admin }}>Marked by admin <b>{fmtMin(d.manualMinutes)}</b></span>}</div>}
+    {!data?.record?.checkIn && sumOf('LATE') > 0 && <div className="small" style={{ marginBottom: 8, fontWeight: 600, color: PART.LATE[1] }}>Not checked in yet: late by {fmtMin(sumOf('LATE'))} so far</div>}
     {data?.presence?.arrivedAt && <div className="small row" style={{ gap: 4, marginBottom: 8 }}><MapPin size={12} />Reached the office at <b>{fmtTime(data.presence.arrivedAt)}</b>{data.record?.checkIn ? ' (used as check-in time when the shift uses arrival time)' : ' · did not check in'}{data.presence.leftAt ? ` · left at ${fmtTime(data.presence.leftAt)}` : ''}</div>}
 
     <div style={{ display: 'grid', gap: 3 }}>
@@ -188,7 +183,7 @@ function DayHours({ employeeId, date, setDate, onChanged }: { employeeId: string
         return <div key={h} className="row" style={{ gap: 8, cursor: isFuture ? 'default' : 'pointer', userSelect: 'none' }} onClick={e => click(h, e.shiftKey)}>
           <span className="small muted" style={{ width: 44, textAlign: 'right' }}>{pad(h)}:00</span>
           <div style={{ position: 'relative', flex: 1, height: 26, borderRadius: 4, border: `1px solid ${on ? 'var(--primary)' : 'var(--border)'}`, background: on ? 'var(--primary-light)' : inShift ? '#fff' : '#F6F8F7', overflow: 'hidden' }}>
-            {segs.filter(s => s.b > a0 && s.a < a1).map((s, i) => { const l = Math.max(s.a, a0), r = Math.min(s.b, a1); return <i key={i} title={`${({ work: 'Worked', out: 'Out / break', admin: 'Marked by admin', arrived: 'At office' })[s.kind]} ${fmtTime(new Date(l).toISOString())}–${fmtTime(new Date(r).toISOString())}`} style={{ position: 'absolute', top: s.kind === 'admin' ? 13 : 3, height: s.kind === 'admin' ? 10 : 10, left: `${((l - a0) / 36e5) * 100}%`, width: `${((r - l) / 36e5) * 100}%`, background: COL[s.kind], borderRadius: 2, opacity: s.kind === 'arrived' ? .7 : 1 }} />; })}
+            {segs.filter(s => s.b > a0 && s.a < a1).map((s, i) => { const l = Math.max(s.a, a0), r = Math.min(s.b, a1); const wide = (r - l) / 36e5; return <i key={i} title={`${KINDS[s.kind][0]} ${fmtTime(new Date(l).toISOString())}–${fmtTime(new Date(r).toISOString())}`} style={{ position: 'absolute', top: s.kind === 'admin' ? 18 : 2, height: s.kind === 'admin' ? 5 : 15, fontStyle: 'normal', fontSize: 10, lineHeight: '15px', fontWeight: 600, color: '#fff', paddingLeft: wide > .15 ? 5 : 0, overflow: 'hidden', whiteSpace: 'nowrap', left: `${((l - a0) / 36e5) * 100}%`, width: `${((r - l) / 36e5) * 100}%`, background: KINDS[s.kind][1], borderRadius: 2, boxSizing: 'border-box' }}>{s.kind !== 'WORK' && s.kind !== 'admin' && wide > .15 ? KINDS[s.kind][0] : ''}</i>; })}
           </div>
           <input type="checkbox" readOnly checked={on} disabled={isFuture} style={{ pointerEvents: 'none' }} />
         </div>;

@@ -21,7 +21,7 @@ function stateOf(e: any): string {
   if (r.checkOut) return r.events?.filter((x: any) => x.type === 'EXTRA_IN' || x.type === 'EXTRA_OUT').at(-1)?.type === 'EXTRA_IN' ? 'EXTRA' : 'OUT';
   return r.status;
 }
-const VISIT = '#2F7FC1', BREAK = '#E6A23C';
+const VISIT = '#1AA3C9', BREAK = '#E6A23C';
 
 /** Check-in = when they reached the office (main); the fingerprint / face / selfie confirmation can be later. */
 function verifiedAt(r: any): { text: string; late: boolean } | null {
