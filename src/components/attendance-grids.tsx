@@ -18,7 +18,6 @@ export const overTotal = (e: any) => e.records.reduce((t: number, r: any) => t +
 /** Late time not made up, over the records shown. */
 export const lateTotal = (e: any) => e.records.reduce((t: number, r: any) => t + (r.lateRemaining || 0), 0);
 const hm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
-export const isPresent = (s: string) => ['PRESENT', 'LATE', 'HALF_DAY', 'WORKING', 'WFH'].includes(s);
 /** Status of one employee on one day for the month / year grids. */
 export function dayState(e: any, k: string, dow: number, hol: Set<string>, rec: any, today: string) {
   if (rec) return rec.checkIn && !rec.checkOut && k === today ? 'WORKING' : rec.wfh && rec.status !== 'WFH' && rec.checkIn ? 'WFH' : rec.status;

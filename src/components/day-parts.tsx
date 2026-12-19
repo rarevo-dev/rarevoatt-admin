@@ -1,6 +1,6 @@
 import { fmtMin, fmtTime } from '@/lib/api';
 
-export const PART: Record<string, [string, string]> = { WORK: ['Worked', '#16845B'], VISIT: ['Client visit', '#2F7FC1'], EXTRA: ['Additional time', '#7A5AF8'], LEAVE: ['Half-day leave', '#3B5FA8'], OUT: ['Out', '#E6A23C'], LOP: ['LOP', '#DC5555'] };
+export const PART: Record<string, [string, string]> = { WORK: ['Worked', '#16845B'], VISIT: ['Client visit', '#2F7FC1'], EXTRA: ['Additional time', '#7A5AF8'], LEAVE: ['Leave', '#3B5FA8'], OUT: ['Out', '#E6A23C'], LOP: ['LOP', '#DC5555'] };
 
 /** The day in parts: 10:00-1:00 worked · 1:00-2:00 client visit · 2:00-6:00 LOP. `list`: one per line. */
 export function DayParts({ parts, list }: { parts?: any[]; list?: boolean }) {

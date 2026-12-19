@@ -5,7 +5,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGri
 import { useApi } from '@/lib/hooks';
 import { useLive } from '@/lib/live';
 import { fmtDT, fmtTime } from '@/lib/api';
-import { LateMonth } from '@/components/late-month';
+import { MonthOverview } from '@/components/month-overview';
 import { Avatar, Badge, Empty, EmpLink } from '@/components/ui';
 
 const CARDS = [['total', 'Total Employees', Users], ['present', 'Present Today', UserCheck], ['absent', 'Absent Today', UserX], ['late', 'Late Arrivals', AlarmClock], ['working', 'Currently Working', Activity], ['onLeave', 'On Leave', Plane], ['wfh', 'Work From Home', Home]] as const;
@@ -51,7 +51,7 @@ export default function Overview() {
         {data?.exceptions.length ? data.exceptions.map((e: any) => <div key={e.id} className="list-item"><div style={{ flex: 1 }}><div style={{ fontWeight: 500 }}><EmpLink id={e.employeeId ?? e.employee?.id} name={e.employee.name} /></div><div className="small muted">{fmtDT(e.at)}{e.distanceM ? ` · ${Math.round(e.distanceM)} m away` : ''}</div></div><Badge v={e.verify} /></div>) : <Empty text="No exceptions this week" />}
       </div>
     </div>
-    <LateMonth />
+    <MonthOverview />
     <div className="grid g3">
       {[['Recent check-ins', ins], ['Recent check-outs', outs], ['Latest activity', data?.recentEvents.slice(0, 6) || []]].map(([t, list]: any) => (
         <div key={t} className="card"><div className="card-head"><h2>{t}</h2></div>

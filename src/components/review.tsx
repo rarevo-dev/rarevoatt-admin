@@ -5,7 +5,7 @@ import { api, fmtDate, fmtMin, fmtTime } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Badge, Empty, EmpLink, Field, Modal, SkeletonRows, useToast } from '@/components/ui';
 
-const KIND: Record<string, string> = { MOCK_LOCATION: 'Fake location', LOCATION_JUMP: 'Impossible jump', SIGNALS_CONFLICT: 'WiFi and GPS disagree', UNSURE_EXIT: 'Leaving not sure', NO_LOCATION_AT_END: 'No location at shift end', RETURN_NOT_CONFIRMED: 'Return not confirmed', ARRIVED_NOT_CONFIRMED: 'Arrived, not checked in', LOCATION_OFF: 'Location off' };
+const KIND: Record<string, string> = { MOCK_LOCATION: 'Fake location', LOCATION_JUMP: 'Impossible jump', SIGNALS_CONFLICT: 'WiFi and GPS disagree', UNSURE_EXIT: 'Leaving not sure', NO_LOCATION_AT_END: 'No location at shift end', RETURN_NOT_CONFIRMED: 'Return not confirmed', ARRIVED_NOT_CONFIRMED: 'Arrived, not checked in', LOCATION_OFF: 'Location off', CHECKIN_LIMIT: 'Check-in limit reached' };
 
 /** What needs an admin: extra hours waiting for approval, and attendance the system was not sure about. */
 export function Review() {

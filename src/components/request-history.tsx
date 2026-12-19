@@ -3,7 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { fmtDT, fmtDate, fmtTime } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
-import { KIND_LABEL, reqDays } from '@/components/leave';
+import { KIND_LABEL, n2, partLabel, partWeight, reqDays } from '@/components/leave';
 import { Badge, Empty, EmpLink, SkeletonRows } from '@/components/ui';
 
 const span = (a: string, b: string) => { const m = Math.round((+new Date(b) - +new Date(a)) / 60000); return `${Math.floor(m / 60)}h ${m % 60}m`; };
@@ -18,7 +18,7 @@ export function RequestHistory({ ym, employeeIds }: { ym: string; employeeIds: S
     const days = reqDays(r).map(d => d.slice(0, 10)).filter(d => d.startsWith(ym)); // the days of this month
     if (!days.length) continue;
     all.push({ key: r.id, type: KIND_LABEL[r.kind] || 'Leave', employeeId: r.employeeId, name: r.employee.name, code: r.employee.employeeCode, when: days.map(d => +d.slice(8)).join(', '),
-      detail: `${r.half ? `${days.length * 0.5} day (${r.half === 'FIRST' ? 'first' : 'second'} half)` : `${days.length} day${days.length === 1 ? '' : 's'}`}${r.leaveType ? ` · ${r.leaveType.name}` : ''}${r.status === 'APPROVED' && r.lopDays ? ` · ${r.lopDays} loss of pay` : ''}`, reason: r.reason, note: r.adminNote, status: r.status, asked: r.createdAt, sort: days[0], href: '/leave' });
+      detail: `${r.half ? `${n2(days.length * partWeight(r))} day (${partLabel(r)})` : `${days.length} day${days.length === 1 ? '' : 's'}`}${r.leaveType ? ` · ${r.leaveType.name}` : ''}${r.status === 'APPROVED' && r.lopDays ? ` · ${r.lopDays} loss of pay` : ''}`, reason: r.reason, note: r.adminNote, status: r.status, asked: r.createdAt, sort: days[0], href: '/leave' });
   }
   for (const v of visits.data || []) {
     const b = { employeeId: v.employeeId, name: v.employee.name, code: v.employee.employeeCode, when: String(+v.date.slice(8, 10)), sort: v.date.slice(0, 10), href: '/visits' };

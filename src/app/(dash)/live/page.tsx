@@ -134,7 +134,7 @@ function EmpCard({ e, onClick, onStop, onCheckout }: { e: any; onClick: () => vo
       {['WORKING', 'BREAK', 'AWAY', 'VISIT'].includes(st) && afterShift(e) && <CheckoutLine e={e} onCheckout={onCheckout} />}
       <div className="times"><div><span>Check-in</span><b>{fmtTime(r?.checkIn)}</b>{vf && <small style={{ display: 'block', fontSize: 11, color: vf.late ? 'var(--danger)' : 'var(--muted)' }}>{vf.text}</small>}</div>
         <div><span>Check-out</span>{r?.checkOut ? <b>{fmtTime(r.checkOut)}</b> : left ? <b style={{ color: st === 'VISIT' ? VISIT : BREAK }} title="Left the office. If they do not come back, this is the check-out time.">Left {fmtTime(left)}</b> : <b>–</b>}</div>
-        <div><span>Worked</span><b>{fmtMin(worked)}</b></div></div>
+        <div><span>Worked</span><b>{fmtMin(worked)}</b>{d?.afterShift > 0 && <small className="muted">Shift {fmtMin(d.inShift)} · after {fmtMin(d.afterShift)}</small>}</div></div>
       <DayBar r={r} d={d} />
       {(d || r?.wfh) && <div className="row small" style={{ gap: 8, flexWrap: 'wrap' }}>
         {r?.wfh && <span className="badge b-WFH">Work from home</span>}

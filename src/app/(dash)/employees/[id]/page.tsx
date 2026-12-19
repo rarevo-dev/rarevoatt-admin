@@ -1,4 +1,5 @@
 'use client';
+import { PeriodHours } from '@/components/period-hours';
 import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, CalendarCheck, CalendarX, Clock, AlarmClock, Plane, BadgeIndianRupee, Timer, CircleSlash, Hourglass, Home, LogOut, Coffee, TimerOff, Settings2 } from 'lucide-react';
@@ -75,13 +76,8 @@ export default function EmployeeDashboard() {
         <Card icon={Hourglass} label="Leave left" v={leftNow} sub={month ? 'usable this month' : `of ${d?.leave.yearly ?? 0} this year`} />
         <Card icon={BadgeIndianRupee} label="Loss of pay" v={`${d?.lop.total ?? 0} days`} tone="bad" />
       </div>
-      <div className="grid g2" style={{ marginTop: 14 }}>
-        <div className="card"><HoursPanel employeeId={id} /></div>
-        <div className="card"><div className="card-head"><h3>Recent days</h3><button className="btn sm" onClick={() => setTab('attendance')}>See all</button></div>
-          <div className="table-wrap"><table><thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Worked</th></tr></thead><tbody>
-            {loading ? <SkeletonRows cols={5} rows={5} /> : d?.records.length ? d.records.slice(0, 8).map((r: any) => <tr key={r.id}><td>{fmtDate(r.date)}</td><td><Badge v={r.status} /></td><td>{fmtTime(r.checkIn)}</td><td>{fmtTime(r.checkOut)}</td><td>{fmtMin(r.workMinutes)}</td></tr>) : <tr><td colSpan={5} className="muted">No attendance in this period</td></tr>}
-          </tbody></table></div></div>
-      </div>
+      <div style={{ height: 14 }} />
+      {e && <PeriodHours id={id} name={e.name} year={year} month={month} />}
     </>}
 
     {tab === 'attendance' && <>

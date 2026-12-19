@@ -8,6 +8,9 @@ import { DeviceIcon, EmployeeDevices, deviceName } from '@/components/devices';
 import { LeaveOverview, n2, Bal } from '@/components/leave';
 import { AdminAccess } from '@/components/admin-access';
 
+/** Date in India of a stored moment; today for a new employee. */
+const dayOf = (d?: string) => new Date((d ? +new Date(d) : Date.now()) + 5.5 * 3600e3).toISOString().slice(0, 10);
+
 export default function Employees() {
   const toast = useToast();
   const [q, setQ] = useState({ search: '', departmentId: '', officeId: '', active: '', sort: 'createdAt:desc' });
@@ -25,7 +28,7 @@ export default function Employees() {
 
   async function save() {
     try {
-      const body = { name: edit.name, email: edit.email, phone: edit.phone, designation: edit.designation, departmentId: edit.departmentId || null, officeId: edit.officeId || null, shiftId: edit.shiftId || null, active: edit.active ?? true, ...(edit.id ? { anywhereAccess: !!edit.anywhereAccess } : {}) };
+      const body = { name: edit.name, email: edit.email, phone: edit.phone, designation: edit.designation, departmentId: edit.departmentId || null, officeId: edit.officeId || null, shiftId: edit.shiftId || null, joinedOn: edit.joinedOn ?? dayOf(edit.joinedAt), active: edit.active ?? true, ...(edit.id ? { anywhereAccess: !!edit.anywhereAccess } : {}) };
       if (edit.id) { await api(`/employees/${edit.id}`, { method: 'PATCH', json: body }); toast('Employee updated'); }
       else { const r = await api('/employees', { method: 'POST', json: body }); setCreds({ name: edit.name, ...r.credentials }); }
       setEdit(null); reload();
@@ -70,6 +73,7 @@ export default function Employees() {
       <div className="form">
         <Field label="Full name *"><input className="input" value={edit.name || ''} onChange={e => setEdit({ ...edit, name: e.target.value })} /></Field>
         <Field label="Designation"><input className="input" value={edit.designation || ''} onChange={e => setEdit({ ...edit, designation: e.target.value })} /></Field>
+        <Field label="Joining date"><input className="input" type="date" value={edit.joinedOn ?? dayOf(edit.joinedAt)} onChange={e => setEdit({ ...edit, joinedOn: e.target.value })} /><span className="small muted">Attendance, absence (LOP) and leave count from this day.</span></Field>
         <Field label="Email"><input className="input" type="email" value={edit.email || ''} onChange={e => setEdit({ ...edit, email: e.target.value })} /></Field>
         <Field label="Phone"><input className="input" value={edit.phone || ''} onChange={e => setEdit({ ...edit, phone: e.target.value })} /></Field>
         <Field label="Department"><select className="input" value={edit.departmentId || ''} onChange={e => setEdit({ ...edit, departmentId: e.target.value })}><option value="">—</option>{deps.data?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
