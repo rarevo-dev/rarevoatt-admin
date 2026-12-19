@@ -146,11 +146,14 @@ function DayHours({ employeeId, date, setDate, onChanged }: { employeeId: string
 
   const sh = data?.shift; const hm = (t?: string) => (t ? +t.slice(0, 2) * 60 + +t.slice(3) : 0);
   const sStart = sh ? hm(sh.startTime) : 570, sEnd = sh ? hm(sh.endTime) : 1110;
-  const used = segs.map(s => [Math.floor((s.a - dayStart) / 36e5), Math.ceil((s.b - dayStart) / 36e5)]);
+  const used = [...segs, ...(data?.visits || []).map((v: any) => ({ a: +new Date(v.fromAt), b: +new Date(v.toAt) }))].map(s => [Math.floor((s.a - dayStart) / 36e5), Math.ceil((s.b - dayStart) / 36e5)]);
   const lo = allHours ? 0 : Math.max(0, Math.min(Math.floor(sStart / 60) - 1, ...used.map(u => u[0]))), hi = allHours ? 24 : Math.min(24, Math.max(Math.ceil(sEnd / 60) + 1, ...used.map(u => u[1])));
   const hours = Array.from({ length: hi - lo }, (_, i) => lo + i);
   const KINDS: Record<string, [string, string]> = { ...PART, admin: ['Marked by admin', '#2F7FC1'], arrived: ['At office, not checked in', '#B9C7BF'] }, COL = { admin: '#2F7FC1' };
   const sumOf = (k: string) => (data?.parts || []).filter((p: any) => p.kind === k).reduce((t: number, p: any) => t + p.minutes, 0);
+  const visits: any[] = data?.visits || [], ms = (x: string) => +new Date(x);
+  // Minutes really away at the client inside this visit.
+  const away = (v: any) => Math.round((data?.parts || []).filter((p: any) => p.kind === 'VISIT').reduce((t: number, p: any) => t + Math.max(0, Math.min(ms(p.to), ms(v.toAt)) - Math.max(ms(p.from), ms(v.fromAt))), 0) / 6e4);
   const pad = (n: number) => String(n).padStart(2, '0');
 
   function click(h: number, shift: boolean) {
@@ -170,12 +173,14 @@ function DayHours({ employeeId, date, setDate, onChanged }: { employeeId: string
   return <div className="card">
     <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
       <div className="row"><button className="icon-btn" onClick={() => step(-1)}><ChevronLeft size={16} /></button><input type="date" className="input" style={{ maxWidth: 170 }} value={date} onChange={e => e.target.value && setDate(e.target.value)} /><button className="icon-btn" onClick={() => step(1)}><ChevronRight size={16} /></button></div>
-      <div className="row small" style={{ gap: 10, flexWrap: 'wrap' }}>{Object.entries(KINDS).map(([k, [l, c]]) => <span key={k} className="row" style={{ gap: 4 }}><i style={{ width: 10, height: 10, borderRadius: 2, background: c, display: 'inline-block' }} />{l}</span>)}</div>
+      <div className="row small" style={{ gap: 10, flexWrap: 'wrap' }}>{Object.entries(KINDS).map(([k, [l, c]]) => <span key={k} className="row" style={{ gap: 4 }}><i style={{ width: 10, height: 10, borderRadius: 2, background: c, display: 'inline-block' }} />{l}</span>)}{visits.length > 0 && <span className="row" style={{ gap: 4 }}><i style={{ width: 12, height: 5, borderRadius: 2, border: `1.5px solid ${PART.VISIT[1]}`, display: 'inline-block' }} />Visit time asked for</span>}</div>
     </div>
     {d && <div className="row small" style={{ gap: 14, marginBottom: 8, flexWrap: 'wrap' }}><span>Worked <b>{fmtMin(d.workMinutes)}</b></span><span>Break <b>{fmtMin(d.breakMinutes)}</b> of {fmtMin(d.breakAllowed)}</span>{(['LATE', 'VISIT', 'OUT', 'EXTRA', 'LOP'] as const).map(k => sumOf(k) > 0 && <span key={k} style={{ color: PART[k][1] }}>{PART[k][0]} <b>{fmtMin(sumOf(k))}</b></span>)}{d.exitCount > 0 && <span>Out <b>{d.exitCount}×</b></span>}{d.manualMinutes > 0 && <span style={{ color: COL.admin }}>Marked by admin <b>{fmtMin(d.manualMinutes)}</b></span>}</div>}
     {!data?.record?.checkIn && sumOf('LATE') > 0 && <div className="small" style={{ marginBottom: 8, fontWeight: 600, color: PART.LATE[1] }}>Not checked in yet: late by {fmtMin(sumOf('LATE'))} so far</div>}
     {data?.presence?.arrivedAt && <div className="small row" style={{ gap: 4, marginBottom: 8 }}><MapPin size={12} />Reached the office at <b>{fmtTime(data.presence.arrivedAt)}</b>{data.record?.checkIn ? ' (used as check-in time when the shift uses arrival time)' : ' · did not check in'}{data.presence.leftAt ? ` · left at ${fmtTime(data.presence.leftAt)}` : ''}</div>}
 
+    {data && !isFuture && !visits.length && <div className="small muted" style={{ marginBottom: 8 }}>No client visit on this day.</div>}
+    {visits.map(v => { const m = away(v), ok = v.status === 'APPROVED'; return <div key={v.id} className="small" style={{ marginBottom: 8, padding: '6px 8px', borderLeft: `3px solid ${PART.VISIT[1]}`, background: PART.VISIT[1] + '14', borderRadius: 3 }}><b style={{ color: PART.VISIT[1] }}>Client visit: {v.client}</b> · {fmtTime(v.fromAt)} – {fmtTime(v.toAt)} ({fmtMin(Math.round((ms(v.toAt) - ms(v.fromAt)) / 6e4))}) · {!ok ? <b style={{ color: '#B45309' }}>waiting for your approval</b> : m > 0 ? <>approved, away <b>{fmtMin(m)}</b></> : ms(v.fromAt) > Date.now() ? 'approved, not started yet' : 'approved, but the phone did not leave the office in this time, so it counts as office work'}</div>; })}
     <div style={{ display: 'grid', gap: 3 }}>
       {hours.map(h => {
         const a0 = dayStart + h * 36e5, a1 = a0 + 36e5, on = picked.includes(h);
@@ -184,6 +189,7 @@ function DayHours({ employeeId, date, setDate, onChanged }: { employeeId: string
           <span className="small muted" style={{ width: 44, textAlign: 'right' }}>{pad(h)}:00</span>
           <div style={{ position: 'relative', flex: 1, height: 26, borderRadius: 4, border: `1px solid ${on ? 'var(--primary)' : 'var(--border)'}`, background: on ? 'var(--primary-light)' : inShift ? '#fff' : '#F6F8F7', overflow: 'hidden' }}>
             {segs.filter(s => s.b > a0 && s.a < a1).map((s, i) => { const l = Math.max(s.a, a0), r = Math.min(s.b, a1); const wide = (r - l) / 36e5; return <i key={i} title={`${KINDS[s.kind][0]} ${fmtTime(new Date(l).toISOString())}–${fmtTime(new Date(r).toISOString())}`} style={{ position: 'absolute', top: s.kind === 'admin' ? 18 : 2, height: s.kind === 'admin' ? 5 : 15, fontStyle: 'normal', fontSize: 10, lineHeight: '15px', fontWeight: 600, color: '#fff', paddingLeft: wide > .15 ? 5 : 0, overflow: 'hidden', whiteSpace: 'nowrap', left: `${((l - a0) / 36e5) * 100}%`, width: `${((r - l) / 36e5) * 100}%`, background: KINDS[s.kind][1], borderRadius: 2, boxSizing: 'border-box' }}>{s.kind !== 'WORK' && s.kind !== 'admin' && wide > .15 ? KINDS[s.kind][0] : ''}</i>; })}
+            {visits.filter(v => ms(v.toAt) > a0 && ms(v.fromAt) < a1).map(v => { const l = Math.max(ms(v.fromAt), a0), r = Math.min(ms(v.toAt), a1); return <i key={v.id} title={`Client visit ${v.client} ${fmtTime(v.fromAt)} – ${fmtTime(v.toAt)} (${v.status === 'APPROVED' ? 'approved' : 'waiting'})`} style={{ position: 'absolute', top: 18, height: 6, left: `${((l - a0) / 36e5) * 100}%`, width: `${((r - l) / 36e5) * 100}%`, border: `1.5px ${v.status === 'APPROVED' ? 'solid' : 'dashed'} ${PART.VISIT[1]}`, background: PART.VISIT[1] + '33', borderRadius: 2, boxSizing: 'border-box' }} />; })}
           </div>
           <input type="checkbox" readOnly checked={on} disabled={isFuture} style={{ pointerEvents: 'none' }} />
         </div>;
