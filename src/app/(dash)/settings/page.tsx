@@ -28,6 +28,8 @@ export default function Settings() {
           <p className="small muted full">Employees leaving the office after their shift are checked out by the app at that moment. If the phone never reports leaving, the day is closed at the shift end once this much time has passed (0 = right at the shift end).</p>
           <h3 className="full" style={{ marginTop: 8 }}>Logins</h3>
           <label className="row small full"><input type="checkbox" checked={form.loginApprovalAfterLogout !== false} onChange={e => setForm({ ...form, loginApprovalAfterLogout: e.target.checked })} />After logging out, an employee needs your approval to log in again (Devices & Logins)</label>
+          <Field label="Test login for Google Play (Employee ID, blank = none)"><input className="input" value={form.reviewEmployeeCode || ''} placeholder="e.g. RVA0099" onChange={e => setForm({ ...form, reviewEmployeeCode: e.target.value.trim() })} /></Field>
+          <p className="small muted full">Only for the test employee you give to Google: this one ID can log in on any phone without your approval. Never enter a real employee.</p>
           <h3 className="full" style={{ marginTop: 8 }}>Office area tracking</h3>
           <p className="small muted full">Leaving the office area during the shift starts a break automatically (or client visit time); coming back ends it. Leaving after the shift checks out.</p>
           <label className="row small full"><input type="checkbox" checked={form.extraHoursEnabled !== false} onChange={e => setForm({ ...form, extraHoursEnabled: e.target.checked })} />Additional hours: after check-out, after the shift ends, employees can tap "Start additional hours" at the office (or come back). During the shift they check in again instead</label>

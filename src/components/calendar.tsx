@@ -152,7 +152,7 @@ function DayHours({ employeeId, date, setDate, onChanged }: { employeeId: string
   const used = [...segs, ...(data?.visits || []).map((v: any) => ({ a: +new Date(v.fromAt), b: +new Date(v.toAt) }))].map(s => [Math.floor((s.a - dayStart) / 36e5), Math.ceil((s.b - dayStart) / 36e5)]);
   const lo = allHours ? 0 : Math.max(0, Math.min(Math.floor(sStart / 60) - 1, ...used.map(u => u[0]))), hi = allHours ? 24 : Math.min(24, Math.max(Math.ceil(sEnd / 60) + 1, ...used.map(u => u[1])));
   const hours = Array.from({ length: hi - lo }, (_, i) => lo + i);
-  const KINDS: Record<string, [string, string]> = { ...PART, admin: ['Marked by admin', '#2F7FC1'], arrived: ['At office, not checked in', '#B9C7BF'] }, COL = { admin: '#2F7FC1' };
+  const KINDS: Record<string, [string, string]> = { ...Object.fromEntries(Object.entries(PART).filter(([k]) => k !== 'MARKED' || (data?.parts || []).some((p: any) => p.kind === k))), admin: ['Marked by admin', '#2F7FC1'], arrived: ['At office, not checked in', '#B9C7BF'] }, COL = { admin: '#2F7FC1' };
   const sumOf = (k: string) => (data?.parts || []).filter((p: any) => p.kind === k).reduce((t: number, p: any) => t + p.minutes, 0);
   const visits: any[] = data?.visits || [], ms = (x: string) => +new Date(x);
   // Minutes really away at the client inside this visit.
