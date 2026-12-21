@@ -72,6 +72,7 @@ export default function EmployeeDashboard() {
         <Card icon={CalendarCheck} label="Present days" v={c.present ?? 0} sub={`${c.late ?? 0} late`} />
         <Card icon={CalendarX} label="Absent days" v={c.absent ?? 0} tone="bad" />
         <Card icon={Clock} label="Hours worked" v={fmtMin(mn.work)} />
+        <Card icon={Timer} label="Extra hours" v={fmtMin(mn.overtime)} sub="beyond the full day, approved" />
         <Card icon={Plane} label="Leave taken" v={d?.leave.used ?? 0} />
         <Card icon={Hourglass} label="Leave left" v={leftNow} sub={month ? 'usable this month' : `of ${d?.leave.yearly ?? 0} this year`} />
         <Card icon={BadgeIndianRupee} label="Loss of pay" v={`${d?.lop.total ?? 0} days`} tone="bad" />

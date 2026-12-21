@@ -6,7 +6,7 @@ import { hm } from '@/components/month-report';
 import { Badge } from '@/components/ui';
 
 /** The three kinds of working time, the same colours as in the app. */
-export const SHIFT = '#16845B', AFTER = '#7A5AF8', VISIT = '#1AA3C9';
+export const EARLY = '#0E9F8E', SHIFT = '#16845B', AFTER = '#7A5AF8', VISIT = '#1AA3C9';
 const KIND: Record<string, [string, string]> = { NORMAL: ['In shift', SHIFT], ADDITIONAL: ['After shift', AFTER], VISIT: ['Client visit', VISIT] };
 export const Key = ({ c, children }: { c: string; children: any }) => <span className="row small" style={{ gap: 6, display: 'inline-flex' }}><i style={{ width: 9, height: 9, borderRadius: 2, background: c }} />{children}</span>;
 
@@ -24,8 +24,8 @@ export function DaySummary({ d, name = '', onDone }: { d: any; name?: string; on
           <span className="row" style={{ gap: 8 }}><LogOut size={18} color={SHIFT} /><span><span className="small muted">Left</span><br /><b>{d.checkOut ? fmtTime(d.checkOut) : open ? 'Not yet' : 'Not sure'}</b></span></span>
           <span style={{ textAlign: 'right' }}><b style={{ fontSize: 20 }}>{hm(d.worked)}</b><br /><span className="small muted">{d.scheduled > 0 ? `of ${hm(d.scheduled)}` : 'worked'}</span></span>
         </div>
-        <div style={{ display: 'flex', gap: 2, height: 10, margin: '12px 0 8px' }}>{([[d.inShift, SHIFT, 'In shift'], [d.afterShift, AFTER, 'After shift'], [rest, 'var(--border)', 'Missing']] as [number, string, string][]).filter(([v]) => v > 0).map(([v, c, l]) => <i key={l} title={`${l} ${hm(v)}`} style={{ flex: v, background: c, borderRadius: 5 }} />)}</div>
-        <div className="row" style={{ gap: 16, flexWrap: 'wrap' }}><Key c={SHIFT}>In shift <b>{hm(d.inShift)}</b></Key><Key c={AFTER}>After shift <b>{hm(d.afterShift)}</b></Key></div>
+        <div style={{ display: 'flex', gap: 2, height: 10, margin: '12px 0 8px' }}>{([[d.beforeShift || 0, EARLY, 'Before shift'], [d.inShift, SHIFT, 'In shift'], [d.afterShift, AFTER, 'After shift'], [rest, 'var(--border)', 'Missing']] as [number, string, string][]).filter(([v]) => v > 0).map(([v, c, l]) => <i key={l} title={`${l} ${hm(v)}`} style={{ flex: v, background: c, borderRadius: 5 }} />)}</div>
+        <div className="row" style={{ gap: 16, flexWrap: 'wrap' }}>{d.beforeShift > 0 && <Key c={EARLY}>Before shift <b>{hm(d.beforeShift)}</b></Key>}<Key c={SHIFT}>In shift <b>{hm(d.inShift)}</b></Key><Key c={AFTER}>After shift <b>{hm(d.afterShift)}</b></Key></div>
       </div>}
       {list.length > 0 && <div>
         <div className="small muted" style={{ marginBottom: 6 }}>The day</div>

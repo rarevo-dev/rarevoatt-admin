@@ -132,6 +132,7 @@ function EmpCard({ e, onClick, onStop, onCheckout }: { e: any; onClick: () => vo
       <div className="row"><Avatar name={e.name} src={e.photoUrl} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><EmpLink id={e.id} name={e.name} /></div><div className="small muted">{e.employeeCode}{e.department ? ` · ${e.department.name}` : ''}</div></div>
         <span className="badge" style={{ background: color + '1A', color: st === 'NOT_IN' ? 'var(--muted)' : color }}>{['WORKING', 'BREAK', 'AWAY', 'VISIT', 'VISIT_WAITING', 'EXTRA', 'ARRIVED', 'VERIFYING'].includes(st) && <span className="pulse" style={{ background: color, marginRight: 2 }} />}{LABEL[st] || st}</span></div>
       <PresenceLine e={e} />
+      <PhoneLine e={e} />
       {e.now && (['VISIT', 'VISIT_WAITING', 'OUT', 'BREAK'].includes(e.now.state) || e.now.visitNow) && <NowStatus n={e.now} />}
       {st === 'EXTRA' && <ExtraLine e={e} onStop={onStop} />}
       {['WORKING', 'BREAK', 'AWAY', 'VISIT', 'VISIT_WAITING'].includes(st) && !r?.checkOut && afterShift(e) && <CheckoutLine e={e} onCheckout={onCheckout} />}
@@ -149,6 +150,17 @@ function EmpCard({ e, onClick, onStop, onCheckout }: { e: any; onClick: () => vo
         <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 4 }}><span>{pct}% of {fmtMin(target)}</span>{r?.lateMinutes > 0 ? <span style={{ color: '#9A6516' }}>Late {r.lateMinutes}m</span> : <span>{e.shift ? `${e.shift.startTime}–${e.shift.endTime}` : 'No shift'}</span>}</div></div>
     </div>
   );
+}
+
+const ISSUE: Record<string, string> = { LOCATION_OFF: 'Location off', MOCK_LOCATION: 'Fake GPS', NO_LOCATION_AT_END: 'No location at shift end', UNSURE_EXIT: 'Leaving not sure', RETURN_NOT_CONFIRMED: 'Return not confirmed', LOCATION_JUMP: 'Location jump', SIGNALS_CONFLICT: 'WiFi and GPS differ', ARRIVED_NOT_CONFIRMED: 'Did not confirm check-in', CHECKIN_LIMIT: 'Check-in limit' };
+/** The phone: when it last reported (GPS or office WiFi), its app version, and problems the system noticed today. */
+function PhoneLine({ e }: { e: any }) {
+  const at = e.presence?.zoneAt, m = at ? Math.round((Date.now() - +new Date(at)) / 60000) : null, working = e.record?.checkIn && !e.record?.checkOut, old = working && (m == null || m > 30);
+  if (!e.record?.checkIn && !e.issues?.length) return null;
+  return <div className="small" style={{ display: 'grid', gap: 3 }} onClick={ev => ev.stopPropagation()}>
+    <div className="row muted" style={{ gap: 6, flexWrap: 'wrap' }}><span style={old ? { color: 'var(--danger)', fontWeight: 600 } : undefined} title="Last GPS or office WiFi report from the phone">📶 {m == null ? 'No report from the phone today' : m < 1 ? 'Phone reported just now' : `Phone reported ${m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`} ago`}</span>{e.device?.appVersion && <span title={e.device.model || ''}>· App {e.device.appVersion.split('+')[0]}</span>}</div>
+    {e.issues?.map((x: any) => <div key={x.kind} title={x.detail} style={{ color: 'var(--danger)', fontWeight: 600 }}>⚠ {ISSUE[x.kind] || x.kind}</div>)}
+  </div>;
 }
 
 /** Past today's shift end (office time). */
