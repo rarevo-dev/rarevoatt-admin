@@ -47,20 +47,30 @@ export function PolicyFields({ p, set, inherit }: { p: any; set: (p: any) => voi
   // yearly ÷ 12 filled in once, which the admin can change.
   useEffect(() => { if (own('monthly') && (p.monthly == null || p.monthly === '') && yearly) set({ ...p, monthly: n2(yearly / 12) }); }, []);
   const Own = ({ k }: { k: string }) => inherit ? <label className="row small muted" style={{ gap: 4, marginTop: 4 }}><input type="checkbox" checked={own(k)} onChange={e => toggle(k, e.target.checked)} />Change for this employee</label> : null;
+  const plan: any[] | null = own('monthCredits') ? (p.monthCredits?.length === 12 ? p.monthCredits : null) : inherit?.monthCredits?.length === 12 ? inherit.monthCredits : null;
+  const planTotal = plan ? plan.reduce((a: number, x: any) => a + (+x || 0), 0) : 0;
+  const setPlan = (v: any[] | null) => set({ ...p, monthCredits: v, ...(v ? { yearly: n2(v.reduce((a: number, x: any) => a + (+x || 0), 0)) } : {}) });
   return <div className="form">
-    <Field label="Leave days per year"><input className="input" type="number" min={0} step={0.5} disabled={!own('yearly')} value={own('yearly') ? p.yearly ?? '' : inherit.yearly} onChange={e => set({ ...p, yearly: e.target.value })} /><Own k="yearly" /></Field>
-    <Field label="Leave days added each month"><input className="input" type="number" min={0} step={0.25} disabled={!own('monthly')} value={own('monthly') ? p.monthly ?? '' : n2(per)} onChange={e => set({ ...p, monthly: e.target.value })} placeholder="e.g. 1" /><Own k="monthly" /></Field>
+    <div className="full">
+      <div className="row" style={{ gap: 6, marginBottom: 6, flexWrap: 'wrap' }}><span className="small muted">How leave is added:</span>
+        <div className="tabs"><button type="button" className={!plan ? 'on' : ''} disabled={!own('monthCredits') && !!inherit} onClick={() => setPlan(null)}>Same every month</button><button type="button" className={plan ? 'on' : ''} disabled={!own('monthCredits') && !!inherit} onClick={() => setPlan(Array.from({ length: 12 }, () => n2(per)))}>Different for each month</button></div>
+        <Own k="monthCredits" /></div>
+      {plan && <><div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0,1fr))', gap: 6 }}>{MONTHS.map((m, i) => <label key={m} className="small" style={{ display: 'grid', gap: 2 }}><span className="muted">{m}</span><input className="input" type="number" min={0} max={31} step={0.25} aria-label={`Leave days in ${m}`} disabled={!own('monthCredits')} value={plan[i] ?? ''} onChange={e => { const v = [...plan]; v[i] = e.target.value; setPlan(v); }} /></label>)}</div>
+        <p className="small" style={{ marginTop: 6, fontWeight: 600, color: '#16845B' }}>Total in the year: {n2(planTotal)} days. Each month gets exactly its days; the year's total is worked out from them.</p></>}
+    </div>
+    <Field label="Leave days per year"><input className="input" type="number" min={0} step={0.5} disabled={!own('yearly') || !!plan} title={plan ? 'The sum of the months above' : ''} value={plan ? n2(planTotal) : own('yearly') ? p.yearly ?? '' : inherit.yearly} onChange={e => set({ ...p, yearly: e.target.value })} /><Own k="yearly" /></Field>
+    <Field label="Leave days added each month"><input className="input" type="number" min={0} step={0.25} disabled={!own('monthly') || !!plan} value={own('monthly') ? p.monthly ?? '' : n2(per)} onChange={e => set({ ...p, monthly: e.target.value })} placeholder="e.g. 1" /><Own k="monthly" /></Field>
     <Field label="Monthly limit (blank = no limit)"><input className="input" type="number" min={0} step={0.5} disabled={!own('monthlyLimit')} value={(own('monthlyLimit') ? p.monthlyLimit : inherit.monthlyLimit) ?? ''} onChange={e => set({ ...p, monthlyLimit: e.target.value === '' ? null : e.target.value })} /><Own k="monthlyLimit" /></Field>
     <Field label="Carry forward"><select className="input" disabled={!own('carryForward')} value={String(own('carryForward') ? !!p.carryForward : inherit.carryForward)} onChange={e => set({ ...p, carryForward: e.target.value === 'true' })}><option value="true">Yes: unused days move to the next month</option><option value="false">No: unused days lapse at month end</option></select><Own k="carryForward" /></Field>
     <Field label="Carry limit (blank = no limit)"><input className="input" type="number" min={0} step={0.5} disabled={!own('carryLimit')} value={(own('carryLimit') ? p.carryLimit : inherit?.carryLimit) ?? ''} onChange={e => set({ ...p, carryLimit: e.target.value === '' ? null : e.target.value })} /><Own k="carryLimit" /></Field>
     <p className="small muted full">Leave beyond the balance is loss of pay of that month. The next month starts again with its own credit.</p>
-    <p className="small muted full">{n2(per)} day(s) are added each month, up to {yearly} in the year. Taken leave comes off automatically; use Add / take for extra days{!auto && per * 12 > yearly + 0.05 ? `, until ${yearly} are reached (by ${MONTHS[Math.min(11, Math.ceil(yearly / (per || 1)) - 1)]})` : ''}{!auto && per * 12 < yearly - 0.05 ? ` (${n2(per * 12)} a year, less than the ${yearly} set)` : ''}.</p>
+    {!plan && <p className="small muted full">{n2(per)} day(s) are added each month, up to {yearly} in the year. Taken leave comes off automatically; use Add / take for extra days{!auto && per * 12 > yearly + 0.05 ? `, until ${yearly} are reached (by ${MONTHS[Math.min(11, Math.ceil(yearly / (per || 1)) - 1)]})` : ''}{!auto && per * 12 < yearly - 0.05 ? ` (${n2(per * 12)} a year, less than the ${yearly} set)` : ''}.</p>}
   </div>;
 }
 
 /** Turns form values into what the API expects (numbers, null for auto / no limit). */
-export const policyBody = (p: any) => Object.fromEntries(Object.entries(p).filter(([k]) => ['yearly', 'monthly', 'monthlyLimit', 'carryForward', 'carryLimit', 'allowNegative', 'maxNegative'].includes(k))
-  .map(([k, v]) => [k, k === 'carryForward' || k === 'allowNegative' ? !!v : v === null || v === '' ? null : +(v as any)]));
+export const policyBody = (p: any) => Object.fromEntries(Object.entries(p).filter(([k]) => ['yearly', 'monthly', 'monthlyLimit', 'carryForward', 'carryLimit', 'allowNegative', 'maxNegative', 'monthCredits'].includes(k))
+  .map(([k, v]) => [k, k === 'monthCredits' ? (Array.isArray(v) ? v.map(x => +x || 0) : null) : k === 'carryForward' || k === 'allowNegative' ? !!v : v === null || v === '' ? null : +(v as any)]));
 
 /** Admin: change one employee's leave policy (only the values ticked differ from the company policy). */
 export function EmployeePolicyModal({ employee, onClose, onSaved }: { employee: { id: string; name: string }; onClose: () => void; onSaved?: () => void }) {

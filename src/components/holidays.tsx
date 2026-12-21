@@ -6,6 +6,22 @@ import { useApi } from '@/lib/hooks';
 import { Empty, Field, Modal, useToast } from '@/components/ui';
 
 const KINDS: Record<string, [string, string]> = { CELEBRATION: ['🎉 Celebration', '#D98A1A'], EVENT: ['📅 Event', '#2F7FC1'], ANNOUNCEMENT: ['📢 Announcement', '#8A5CC2'] };
+export const EFFECTS: [string, string][] = [['', 'Chosen by the app'], ['CONFETTI', '🎊 Confetti burst'], ['FIREWORKS', '🎆 Fireworks'], ['FLOWERS', '🌸 Falling flowers'], ['SNOW', '❄️ Snow'], ['BALLOONS', '🎈 Balloons'], ['HEARTS', '💖 Hearts'], ['NONE', 'No animation']];
+const PICKS = ['🎉', '🎊', '🎄', '🎅', '🪔', '🎆', '🌸', '💐', '🎂', '🎈', '🇮🇳', '🪁', '🎨', '🌙', '🙏', '🍰', '🏆', '📢', '❤️', '⭐'];
+/** The greeting pop-up in the app: a big emoji and an animation. */
+export function GreetingLook({ v, set }: { v: { emoji?: string; effect?: string }; set: (x: any) => void }) {
+  return <div className="full" style={{ display: 'grid', gap: 6, padding: 10, borderRadius: 6, background: 'var(--bg)' }}>
+    <b className="small">Greeting pop-up in the app</b>
+    <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+      <span style={{ fontSize: 34, lineHeight: 1 }}>{v.emoji || '✨'}</span>
+      <input className="input" style={{ width: 110 }} aria-label="Emoji" placeholder="Emoji" value={v.emoji || ''} onChange={e => set({ emoji: e.target.value })} />
+      <select className="input" style={{ width: 190 }} aria-label="Animation" value={v.effect || ''} onChange={e => set({ effect: e.target.value })}>{EFFECTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+    </div>
+    <div className="row" style={{ gap: 2, flexWrap: 'wrap' }}>{PICKS.map(x => <button key={x} type="button" className="icon-btn" style={{ fontSize: 20 }} title="Use this emoji" onClick={() => set({ emoji: x })}>{x}</button>)}</div>
+    <span className="small muted">Empty = the app chooses from the name (Christmas 🎄 with snow, Diwali 🪔 with fireworks, Holi 🎨, New Year 🎆 …).</span>
+  </div>;
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const wd = (d: string) => new Date(d.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'short' });
 /** ISO instant → value for <input type="datetime-local"> in the browser's time. */
@@ -23,14 +39,14 @@ export function HolidaysTab() {
 
   async function saveHoliday() {
     try {
-      if (hm.id) await api(`/leave/holidays/${hm.id}`, { method: 'PATCH', json: { name: hm.name, date: hm.dates[0] } });
-      else { const r = await api('/leave/holidays/bulk', { method: 'POST', json: { items: hm.dates.filter(Boolean).map((date: string) => ({ name: hm.name, date })) } }); if (r.skipped) toast(`${r.added} added, ${r.skipped} date(s) were already holidays`); }
+      if (hm.id) await api(`/leave/holidays/${hm.id}`, { method: 'PATCH', json: { name: hm.name, date: hm.dates[0], emoji: hm.emoji || '', effect: hm.effect || '' } });
+      else { const r = await api('/leave/holidays/bulk', { method: 'POST', json: { items: hm.dates.filter(Boolean).map((date: string) => ({ name: hm.name, date, emoji: hm.emoji || undefined, effect: hm.effect || undefined })) } }); if (r.skipped) toast(`${r.added} added, ${r.skipped} date(s) were already holidays`); }
       setHm(null); hols.reload(); toast('Saved');
     } catch (e: any) { toast(e.message, true); }
   }
   async function saveEvent() {
     try {
-      const json = { title: em.title, note: em.note || '', date: em.date, kind: em.kind, popup: em.popup, remindAt: em.remind ? new Date(em.remind).toISOString() : null };
+      const json = { title: em.title, note: em.note || '', date: em.date, kind: em.kind, popup: em.popup, emoji: em.emoji || '', effect: em.effect || '', remindAt: em.remind ? new Date(em.remind).toISOString() : null };
       await api(em.id ? `/events/${em.id}` : '/events', { method: em.id ? 'PATCH' : 'POST', json });
       setEm(null); events.reload(); toast(em.remind ? 'Saved. The reminder goes to everyone at the set time.' : 'Saved');
     } catch (e: any) { toast(e.message, true); }
@@ -50,7 +66,7 @@ export function HolidaysTab() {
       <div className="table-wrap"><table><thead><tr><th>Date</th><th>Day</th><th>Holiday</th><th></th></tr></thead><tbody>
         {hols.data?.length ? hols.data.map(h => <tr key={h.id}><td>{fmtDate(h.date)}</td><td className="muted">{wd(h.date)}</td><td>{h.name}</td><td><div className="row" style={{ gap: 4 }}>
           <button className="icon-btn" title="Add a reminder for this day" onClick={() => setEm({ title: h.name, note: 'Holiday: office closed', date: String(h.date).slice(0, 10), kind: 'CELEBRATION', popup: false, remind: `${String(h.date).slice(0, 10)}T08:00` })}><Bell size={15} /></button>
-          <button className="icon-btn" title="Edit" onClick={() => setHm({ id: h.id, name: h.name, dates: [String(h.date).slice(0, 10)] })}><Pencil size={15} /></button>
+          <button className="icon-btn" title="Edit" onClick={() => setHm({ id: h.id, name: h.name, dates: [String(h.date).slice(0, 10)], emoji: h.emoji || '', effect: h.effect || '' })}><Pencil size={15} /></button>
           <button className="icon-btn" title="Delete" onClick={async () => { if (!confirm(`Delete ${h.name}?`)) return; await api(`/leave/holidays/${h.id}`, { method: 'DELETE' }); hols.reload(); }}><Trash2 size={15} /></button>
         </div></td></tr>) : <tr><td colSpan={4}><Empty text="No holidays yet. Pick them from the official list." /></td></tr>}
       </tbody></table></div>
@@ -77,6 +93,7 @@ export function HolidaysTab() {
         <Field label="Name" full><input className="input" value={hm.name} onChange={e => setHm({ ...hm, name: e.target.value })} placeholder="e.g. Diwali" /></Field>
         {hm.dates.map((d: string, i: number) => <Field key={i} label={hm.id ? 'Date' : `Date ${i + 1}`}><div className="row" style={{ gap: 4 }}><input className="input" type="date" value={d} onChange={e => { const x = [...hm.dates]; x[i] = e.target.value; setHm({ ...hm, dates: x }); }} />{hm.dates.length > 1 && <button className="icon-btn" onClick={() => setHm({ ...hm, dates: hm.dates.filter((_: any, j: number) => j !== i) })}><X size={15} /></button>}</div></Field>)}
         {!hm.id && <div className="full"><button className="btn sm" onClick={() => setHm({ ...hm, dates: [...hm.dates, ''] })}><Plus size={13} />Another date</button> <span className="small muted">For holidays of more than one day.</span></div>}
+        <GreetingLook v={hm} set={x => setHm({ ...hm, ...x })} />
       </div>
     </Modal>}
 
@@ -88,6 +105,7 @@ export function HolidaysTab() {
         <Field label="Message (optional)" full><textarea className="input" rows={3} value={em.note || ''} onChange={e => setEm({ ...em, note: e.target.value })} placeholder="Shown in the app and in the reminder" /></Field>
         <Field label="Reminder to everyone at"><input className="input" type="datetime-local" value={em.remind || ''} onChange={e => setEm({ ...em, remind: e.target.value })} /></Field>
         <Field label=" "><label className="row" style={{ gap: 6 }}><input type="checkbox" checked={!!em.popup} onChange={e => setEm({ ...em, popup: e.target.checked })} />Show a greeting pop-up in the app that day</label></Field>
+        {em.popup && <GreetingLook v={em} set={x => setEm({ ...em, ...x })} />}
         <p className="small muted full">Leave the reminder empty for no notification. Changing the time sends it again at the new time.</p>
       </div>
     </Modal>}
