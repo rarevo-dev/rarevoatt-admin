@@ -11,7 +11,7 @@ import { NowStatus } from '@/components/now-status';
 
 const COL: Record<string, string> = { ARRIVED: '#2F7FC1', VERIFYING: '#7A5AF8', LEFT: '#C0782B', PRESENT: '#16845B', WORKING: '#16845B', LATE: '#E6A23C', HALF_DAY: '#E6A23C', ABSENT: '#DC5555', LEAVE: '#3B5FA8', WFH: '#1F6E8C', HOLIDAY: '#6A4BAA', OUT: '#6A4BAA', NOT_IN: '#E5EAE6' };
 /** Colours of the count boxes on top, matching the cards they filter. */
-const SUM_COL: Record<string, string> = { all: '#3B5FA8', arrived: '#2F7FC1', in: '#16845B', client: '#1AA3C9', away: '#E6A23C', late: '#DC5555', out: '#6A4BAA', none: '#8A958E' };
+const SUM_COL: Record<string, string> = { all: '#0F766E', arrived: '#2F7FC1', in: '#16845B', client: '#1AA3C9', away: '#E6A23C', late: '#DC5555', leave: '#3B5FA8', out: '#6A4BAA', none: '#8A958E' };
 const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 
 /** Today status of one employee: ARRIVED / VERIFYING / LEFT (before check-in), WORKING / OUT (checked out) / NOT_IN / record status */
@@ -94,7 +94,7 @@ function Today({ onReview }: { onReview: () => void }) {
   const deps = useMemo(() => [...new Map((rows || []).filter(e => e.department).map(e => [e.department.id, e.department.name])).entries()], [rows]);
   const count = (s: string[]) => rows?.filter(e => s.includes(stateOf(e))).length ?? 0;
   const late = rows?.filter(e => e.record?.lateMinutes > 0).length ?? 0;
-  const groups: [string, string, string[] | null][] = [['all', 'All employees', null], ['arrived', 'At office, not checked in', ['ARRIVED', 'VERIFYING']], ['in', 'Working now', ['WORKING', 'BREAK', 'AWAY', 'VISIT', 'VISIT_WAITING', 'EXTRA']], ['client', 'At client now', ['VISIT', 'VISIT_WAITING']], ['away', 'Out of office', ['AWAY', 'BREAK']], ['late', 'Late today', null], ['out', 'Checked out', ['OUT']], ['none', 'Not checked in', ['NOT_IN', 'ABSENT', 'LEFT']]];
+  const groups: [string, string, string[] | null][] = [['all', 'All employees', null], ['arrived', 'At office, not checked in', ['ARRIVED', 'VERIFYING']], ['in', 'Working now', ['WORKING', 'BREAK', 'AWAY', 'VISIT', 'VISIT_WAITING', 'EXTRA']], ['client', 'At client now', ['VISIT', 'VISIT_WAITING']], ['away', 'Out of office', ['AWAY', 'BREAK']], ['late', 'Late today', null], ['leave', 'On leave', ['LEAVE']], ['out', 'Checked out', ['OUT']], ['none', 'Not checked in', ['NOT_IN', 'ABSENT', 'LEFT']]];
   const shown = (rows || []).filter(e => {
     if (q && !`${e.name} ${e.employeeCode}`.toLowerCase().includes(q.toLowerCase())) return false;
     if (dep && e.department?.id !== dep) return false;
@@ -118,7 +118,7 @@ function Today({ onReview }: { onReview: () => void }) {
     {!rows ? <div className="emp-grid">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="emp-card"><div className="sk" style={{ width: '60%' }} /><div className="sk" /><div className="sk" style={{ width: '40%' }} /></div>)}</div>
       : shown.length === 0 ? <div className="card"><Empty text="No employees match" /></div>
       : <div className="emp-grid">{shown.map(e => <EmpCard key={e.id} e={e} onClick={() => setSel(e)} onStop={() => setStop(e)} onCheckout={() => setOut(e)} />)}</div>}
-    {sel && <Detail e={rows!.find(x => x.id === sel.id) || sel} onClose={() => setSel(null)} onStop={() => setStop(rows!.find(x => x.id === sel.id) || sel)} />}
+    {sel && <Detail e={rows!.find(x => x.id === sel.id) || sel} onClose={() => setSel(null)} onStop={() => setStop(rows!.find(x => x.id === sel.id) || sel)} onCheckout={() => setOut(rows!.find(x => x.id === sel.id) || sel)} />}
     {out && <AdminCheckout e={out} onClose={() => setOut(null)} onDone={() => { setOut(null); load(); }} />}
     {stop && <StopExtra e={stop} onClose={() => setStop(null)} onDone={() => { setStop(null); load(); }} />}
   </>);
@@ -128,31 +128,44 @@ function EmpCard({ e, onClick, onStop, onCheckout }: { e: any; onClick: () => vo
   const st = stateOf(e), r = e.record, d = e.day, worked = d?.workMinutes ?? liveMin(r), target = d?.targetMinutes || e.shift?.minWorkMinutes || 480;
   const color = st === 'BREAK' || st === 'AWAY' ? '#E6A23C' : st === 'VISIT' ? VISIT : st === 'VISIT_WAITING' ? '#B45309' : st === 'EXTRA' ? '#7A5AF8' : COL[st] || COL[r?.status] || COL.NOT_IN;
   const pct = Math.min(100, Math.round((worked / target) * 100));
-  const vf = verifiedAt(r), left = leftAt(r);
+  const left = !r?.checkOut && leftAt(r), note = noteOf(e, st);
+  const canOut = ['WORKING', 'BREAK', 'AWAY', 'VISIT', 'VISIT_WAITING'].includes(st) && !r?.checkOut && afterShift(e);
+  const code = `${e.employeeCode}${e.department ? ` · ${e.department.name}` : ''}`;
+  // Every card has the same rows, one line each, so all cards are the same size. The rest is behind "View more".
   return (
     <div className="emp-card tint" style={{ '--c': color === COL.NOT_IN ? '#8A958E' : color } as any} onClick={onClick}>
-      <div className="row"><Avatar name={e.name} src={e.photoUrl} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><EmpLink id={e.id} name={e.name} /></div><div className="small muted">{e.employeeCode}{e.department ? ` · ${e.department.name}` : ''}</div></div>
-        <span className="badge st">{['WORKING', 'BREAK', 'AWAY', 'VISIT', 'VISIT_WAITING', 'EXTRA', 'ARRIVED', 'VERIFYING'].includes(st) && <span className="pulse" style={{ background: color, marginRight: 2 }} />}{st === 'WFH' ? 'WFH' : LABEL[st] || st}</span></div>
-      <PresenceLine e={e} />
-      <PhoneLine e={e} />
-      {e.now && (['VISIT', 'VISIT_WAITING', 'OUT', 'BREAK'].includes(e.now.state) || e.now.visitNow) && <NowStatus n={e.now} />}
-      {st === 'EXTRA' && <ExtraLine e={e} onStop={onStop} />}
-      {['WORKING', 'BREAK', 'AWAY', 'VISIT', 'VISIT_WAITING'].includes(st) && !r?.checkOut && afterShift(e) && <CheckoutLine e={e} onCheckout={onCheckout} />}
-      <div className="times"><div><span>Check-in</span><b>{fmtTime(r?.checkIn)}</b>{vf && <small style={{ display: 'block', fontSize: 11, color: vf.late ? 'var(--danger)' : 'var(--muted)' }}>{vf.text}</small>}</div>
-        <div><span>Check-out</span>{r?.checkOut ? <b>{fmtTime(r.checkOut)}</b> : left ? <b style={{ color: st === 'VISIT' ? VISIT : BREAK }} title="Left the office. If they do not come back, this is the check-out time.">Left {fmtTime(left)}</b> : <b>–</b>}</div>
-        <div><span>Worked</span><b>{fmtMin(worked)}</b>{d?.afterShift > 0 && <small className="muted">Shift {fmtMin(d.inShift)} · after {fmtMin(d.afterShift)}</small>}</div></div>
-      <DayBar r={r} d={d} />
-      {(d || r?.wfh) && <div className="row small" style={{ gap: 8, flexWrap: 'wrap' }}>
-        {r?.wfh && <span className="badge b-WFH">Work from home</span>}
-        {d && <span title="Break used / allowed" style={{ color: d.extraBreakMinutes ? 'var(--danger)' : undefined }}>Break {d.breakMinutes}/{d.breakAllowed}m{d.extraBreakMinutes ? ` (+${d.extraBreakMinutes})` : ''}</span>}
-        {d && d.exitCount > 0 && <span title="Times out of the office area">Out {d.exitCount}× · {d.exitMinutes}m</span>}
-        {d?.visitMinutes > 0 && <span style={{ color: VISIT }} title="Approved client visit time (counted as work)">Client visit {d.visitMinutes}m</span>}
-      </div>}
+      <div className="row"><Avatar name={e.name} src={e.photoUrl} /><div style={{ flex: 1, minWidth: 0 }}>
+        <div className="cut" style={{ fontWeight: 600 }}><EmpLink id={e.id} name={e.name} /></div>
+        <div className="row" style={{ gap: 6 }}><span className="small muted cut" style={{ flex: 1 }} title={code}>{code}</span>
+          <span className="badge st">{['WORKING', 'BREAK', 'AWAY', 'VISIT', 'VISIT_WAITING', 'EXTRA', 'ARRIVED', 'VERIFYING'].includes(st) && <span className="pulse" style={{ background: color, marginRight: 2 }} />}{st === 'WFH' ? 'WFH' : LABEL[st] || st}</span></div></div></div>
+      <div className="times"><div><span>Check-in</span><b>{fmtTime(r?.checkIn)}</b></div>
+        {left ? <div title="Left the office. If they do not come back, this is the check-out time."><span>Left</span><b style={{ color: st === 'VISIT' ? VISIT : '#9A6516' }}>{fmtTime(left)}</b></div> : <div><span>Check-out</span><b>{fmtTime(r?.checkOut)}</b></div>}
+        <div><span>Worked</span><b>{fmtMin(worked)}</b></div></div>
       <div><div className="bar"><i style={{ width: `${pct}%`, background: pct >= 100 ? 'var(--primary-dark)' : color === COL.NOT_IN ? 'var(--border)' : color }} /></div>
-        <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 4 }}><span>{pct}% of {fmtMin(target)}</span>{r?.lateMinutes > 0 ? <span className="num" style={{ '--c': '#DC5555' } as any}>Late {r.lateMinutes}m</span> : <span>{e.shift ? `${e.shift.startTime}–${e.shift.endTime}` : 'No shift'}</span>}</div></div>
+        <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 6, height: 24 }}><span>{pct}% of {fmtMin(target)}</span>{r?.lateMinutes > 0 ? <span className="num" style={{ '--c': '#DC5555' } as any}>Late {r.lateMinutes}m</span> : <span>{e.shift ? `${e.shift.startTime}–${e.shift.endTime}` : 'No shift'}</span>}</div></div>
+      <div className="row small foot"><span className="cut" style={{ flex: 1, ...(note.bad ? { color: '#B03C3C', fontWeight: 600 } : { color: 'var(--muted)' }) }} title={note.text}>{note.text}</span>
+        {st === 'EXTRA' && <button className="btn sm" onClick={ev => { ev.stopPropagation(); onStop(); }} title="Stop additional hours"><Square size={12} />Stop</button>}
+        {canOut && <button className="btn sm" onClick={ev => { ev.stopPropagation(); onCheckout(); }} title="Still checked in after the shift: check out now or at a chosen time"><DoorOpen size={12} />Check out</button>}
+        <button className="more" onClick={ev => { ev.stopPropagation(); onClick(); }}>View more</button></div>
     </div>
   );
 }
+
+/** The one line on a card: a problem first, then where they are, then the phone and the break. */
+function noteOf(e: any, st: string): { text: string; bad?: boolean } {
+  const r = e.record, d = e.day, p = e.presence, n = e.now;
+  if (e.issues?.length) return { text: `⚠ ${e.issues.map((x: any) => ISSUE[x.kind] || x.kind).join(', ')}`, bad: true };
+  const ago = p?.zoneAt ? sinceMin(p.zoneAt) : null;
+  if (r?.checkIn && !r.checkOut && (ago == null || ago > 30)) return { text: ago == null ? '⚠ No phone report today' : `⚠ Phone silent ${fmtAgo(ago)}`, bad: true };
+  if (verifiedAt(r)?.late) return { text: '⚠ Check-in not verified', bad: true };
+  if (d?.extraBreakMinutes > 0) return { text: `⚠ Break ${d.breakMinutes}/${d.breakAllowed}m (+${d.extraBreakMinutes})`, bad: true };
+  if (st === 'ARRIVED' || st === 'VERIFYING') return { text: `Reached ${fmtTime(p.arrivedAt)}, ${st === 'VERIFYING' ? 'verifying now' : 'not verified yet'}` };
+  if (st === 'LEFT') return { text: `Came ${fmtTime(p.arrivedAt)}, left ${fmtTime(p.leftAt)}` };
+  if (['VISIT', 'VISIT_WAITING'].includes(st) && n?.client) return { text: n.client };
+  if (d && r?.checkIn) return { text: `Break ${d.breakMinutes}/${d.breakAllowed}m${d.exitCount > 0 ? ` · Out ${d.exitCount}×` : ''}` };
+  return { text: '' };
+}
+const fmtAgo = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`);
 
 const ISSUE: Record<string, string> = { LOCATION_OFF: 'Location off', MOCK_LOCATION: 'Fake GPS', NO_LOCATION_AT_END: 'No location at shift end', UNSURE_EXIT: 'Leaving not sure', RETURN_NOT_CONFIRMED: 'Return not confirmed', LOCATION_JUMP: 'Location jump', SIGNALS_CONFLICT: 'WiFi and GPS differ', ARRIVED_NOT_CONFIRMED: 'Did not confirm check-in', CHECKIN_LIMIT: 'Check-in limit' };
 /** The phone: when it last reported (GPS or office WiFi), its app version, and problems the system noticed today. */
@@ -244,12 +257,15 @@ function StopExtra({ e, onClose, onDone }: { e: any; onClose: () => void; onDone
   </Modal>;
 }
 
-function Detail({ e, onClose, onStop }: { e: any; onClose: () => void; onStop: () => void }) {
-  const r = e.record; const evs = r?.events || [];
+function Detail({ e, onClose, onStop, onCheckout }: { e: any; onClose: () => void; onStop: () => void; onCheckout: () => void }) {
+  const r = e.record, st = stateOf(e); const evs = r?.events || [];
   return <Modal title={e.name} onClose={onClose}>
     <div className="row" style={{ marginBottom: 12 }}><Avatar name={e.name} src={e.photoUrl} /><div><div style={{ fontWeight: 600 }}>{e.employeeCode} · {e.designation || 'Employee'}</div><div className="small muted row" style={{ gap: 10 }}><span className="row" style={{ gap: 3 }}><MapPin size={12} />{e.office || 'No office'}</span><span className="row" style={{ gap: 3 }}><Clock size={12} />{e.shift ? `${e.shift.startTime}–${e.shift.endTime}` : 'No shift'}</span></div></div></div>
-    <div className="grid g3" style={{ marginBottom: 14 }}>{[['Check-in (reached office)', fmtTime(r?.checkIn)], ['Verified', verifiedAt(r)?.text.replace('Verified ', '') || (r?.checkIn ? fmtTime(r.checkIn) : '–')], ['Check-out', r?.checkOut ? fmtTime(r.checkOut) : leftAt(r) ? `Left ${fmtTime(leftAt(r))}` : '–'], ['Client visit', fmtMin(e.day?.visitMinutes)], ['Worked', minH(e.day?.workMinutes ?? liveMin(r))], ['Break', e.day ? `${fmtMin(e.day.breakMinutes)} of ${fmtMin(e.day.breakAllowed)}${e.day.breakPaid ? '' : ' (unpaid)'}` : fmtMin(r?.breakMinutes)], ['Extra break', fmtMin(e.day?.extraBreakMinutes)], ['Went out', e.day ? `${e.day.exitCount} times · ${fmtMin(e.day.exitMinutes)}` : '–'], ['Work from home', r?.wfh ? 'Yes' : 'No'], ['Late', minH(r?.lateMinutes)], ['Status', LABEL[stateOf(e)] || stateOf(e)]].map(([l, v]) => <div key={l} className="card" style={{ padding: 10 }}><div className="small muted">{l}</div><b>{v}</b></div>)}</div>
-    <div style={{ marginBottom: 12 }}><PresenceLine e={e} />{stateOf(e) === 'EXTRA' && <ExtraLine e={e} onStop={onStop} />}</div>
+    <div className="grid g3" style={{ marginBottom: 14 }}>{[['Check-in (reached office)', fmtTime(r?.checkIn)], ['Verified', verifiedAt(r)?.text.replace('Verified ', '') || (r?.checkIn ? fmtTime(r.checkIn) : '–')], ['Check-out', r?.checkOut ? fmtTime(r.checkOut) : leftAt(r) ? `Left ${fmtTime(leftAt(r))}` : '–'], ['Client visit', fmtMin(e.day?.visitMinutes)], ['Worked', minH(e.day?.workMinutes ?? liveMin(r))], ...(e.day?.afterShift > 0 ? [['In shift · after shift', `${fmtMin(e.day.inShift)} · ${fmtMin(e.day.afterShift)}`]] : []), ['Break', e.day ? `${fmtMin(e.day.breakMinutes)} of ${fmtMin(e.day.breakAllowed)}${e.day.breakPaid ? '' : ' (unpaid)'}` : fmtMin(r?.breakMinutes)], ['Extra break', fmtMin(e.day?.extraBreakMinutes)], ['Went out', e.day ? `${e.day.exitCount} times · ${fmtMin(e.day.exitMinutes)}` : '–'], ['Work from home', r?.wfh ? 'Yes' : 'No'], ['Late', minH(r?.lateMinutes)], ['Status', LABEL[stateOf(e)] || stateOf(e)]].map(([l, v]) => <div key={l} className="card" style={{ padding: 10 }}><div className="small muted">{l}</div><b>{v}</b></div>)}</div>
+    <div style={{ marginBottom: 12, display: 'grid', gap: 8 }}><PresenceLine e={e} /><PhoneLine e={e} />
+      {e.now && (['VISIT', 'VISIT_WAITING', 'OUT', 'BREAK'].includes(e.now.state) || e.now.visitNow) && <NowStatus n={e.now} />}
+      {st === 'EXTRA' && <ExtraLine e={e} onStop={onStop} />}
+      {['WORKING', 'BREAK', 'AWAY', 'VISIT', 'VISIT_WAITING'].includes(st) && !r?.checkOut && afterShift(e) && <CheckoutLine e={e} onCheckout={onCheckout} />}</div>
     {e.day?.segments?.length > 0 && <div style={{ marginBottom: 14 }}><DayBar r={r} d={e.day} /><div className="row small muted" style={{ gap: 12, marginTop: 4 }}><span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#16845B', marginRight: 4 }} />Work</span><span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: BREAK, marginRight: 4 }} />Break</span><span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: VISIT, marginRight: 4 }} />Client visit</span></div></div>}
     <Sessions list={e.sessions} />
     {e.day?.exits?.length > 0 && <><h3 style={{ marginBottom: 8 }}>Out of the office</h3>

@@ -106,8 +106,8 @@ tr:last-child td{border-bottom:none}tbody tr:hover{background:#FBFCFB}
 .empty-state{padding:32px;text-align:center;color:var(--muted)}
 .cred{background:var(--primary-light);border:1px solid #CFE7DA;border-radius:var(--r);padding:12px;font-family:ui-monospace,monospace}
 /* tracking */
-.track-sum{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin-bottom:12px}
-@media (max-width:1200px){.track-sum{grid-template-columns:repeat(4,1fr)}}
+.track-sum{display:grid;grid-template-columns:repeat(9,1fr);gap:8px;margin-bottom:12px}
+@media (max-width:1200px){.track-sum{grid-template-columns:repeat(5,1fr)}}
 @media (max-width:600px){.track-sum{grid-template-columns:repeat(2,1fr)}}
 .track-sum button{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;text-align:left;cursor:pointer;min-width:0;transition:border-color var(--fast),background var(--fast)}
 .track-sum button.on{border-color:var(--primary);background:var(--primary-light)}
@@ -118,7 +118,9 @@ tr:last-child td{border-bottom:none}tbody tr:hover{background:#FBFCFB}
 /* Card colour = status (--c, set per card). */
 .emp-card.tint{--muted:#5B655F;background:color-mix(in srgb,var(--c) 13%,#fff);border-color:color-mix(in srgb,var(--c) 28%,#fff)}
 .emp-card.tint .times div{background:rgba(255,255,255,.72)}.emp-card.tint .bar{background:rgba(255,255,255,.85)}
-.emp-card.tint>:last-child{margin-top:auto}.emp-card.tint .avatar{background:#fff}
+.cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.emp-card .foot{height:28px;gap:6px}.emp-card .more{border:0;background:none;cursor:pointer;font-weight:600;white-space:nowrap;padding:4px 0;color:color-mix(in srgb,var(--c) 72%,#000)}.emp-card .more:hover{text-decoration:underline}
+.emp-card.tint .avatar{background:#fff}
 .emp-card.tint .st{background:#fff;color:color-mix(in srgb,var(--c) 72%,#000)}
 .emp-card.tint:hover{border-color:var(--c);box-shadow:0 4px 14px rgba(32,41,35,.08)}
 .track-sum button.tint{--muted:#5B655F;background:color-mix(in srgb,var(--c) 13%,#fff);border-color:color-mix(in srgb,var(--c) 28%,#fff)}
@@ -130,9 +132,9 @@ tr:last-child td{border-bottom:none}tbody tr:hover{background:#FBFCFB}
 @media (max-width:1200px){.track-sum.leave-sum{grid-template-columns:repeat(4,1fr)}}@media (max-width:600px){.track-sum.leave-sum{grid-template-columns:repeat(2,1fr)}}
 .track-sum button.tint.on{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
 .emp-card .times{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.emp-card .times div{background:var(--bg);border-radius:4px;padding:6px 8px}
+.emp-card .times div{background:var(--bg);border-radius:4px;padding:6px 7px;min-width:0}
 .emp-card .times span{display:block;font-size:11px;color:var(--muted)}
-.emp-card .times b{font-size:13px;font-weight:600}
+.emp-card .times b{font-size:13px;font-weight:600;white-space:nowrap}
 .bar{height:6px;background:var(--bg);border-radius:3px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--primary);transition:width .4s ease}
 .pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--primary);animation:pl 1.6s infinite}
 @keyframes pl{0%{box-shadow:0 0 0 0 rgba(22,132,91,.5)}70%{box-shadow:0 0 0 6px rgba(22,132,91,0)}100%{box-shadow:0 0 0 0 rgba(22,132,91,0)}}
