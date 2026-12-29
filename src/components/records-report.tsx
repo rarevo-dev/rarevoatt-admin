@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { fmtDate, fmtMin, fmtTime } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
-import { Badge, Empty, EmpLink, SkeletonRows } from '@/components/ui';
+import { Badge, Empty, EmpLink, SkeletonRows, tone } from '@/components/ui';
 import { DayParts } from '@/components/day-parts';
 import { NOW } from '@/components/now-status';
 import { VisitLines } from '@/components/visit-decide';
@@ -44,7 +44,7 @@ export function RecordsReport({ onExport }: { onExport: (fmt: string, qs: string
       <button className="btn" onClick={() => onExport('xlsx', xs)}>Export Excel</button><button className="btn" onClick={() => onExport('pdf', xs)}>Export PDF</button></div>
     {error && <p className="small" style={{ color: 'var(--danger)' }}>{error}</p>}
     <div className="grid stats" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', marginBottom: 12 }}>
-      {([['Employees', people.filter(p => p.records > 0).length], ['Records', sum('records')], ['Days worked', sum('worked')], ['Hours worked', h(sum('workMinutes'))], ['Client visits', sum('visits')], ['Visit hours', h(sum('visitMinutes'))], ['Leave days', n1(sum('leave'))], ['Extra hours', h(sum('extraMinutes'))], ['LOP hours', h(sum('lopMinutes'))], ...(noDays ? [] : [['Visits over time', rows.reduce((t, r) => t + r.visits.filter((v: any) => v.over > 0).length, 0)], ['LOP after visits', h(rows.reduce((t, r) => t + r.overMinutes, 0))]])] as [string, any][]).map(([l, v]) => <div key={l} className="card stat"><span className="muted small">{l}</span><div className="v" style={{ fontSize: 20 }}>{data ? v : '…'}</div></div>)}
+      {([['Employees', people.filter(p => p.records > 0).length], ['Records', sum('records')], ['Days worked', sum('worked')], ['Hours worked', h(sum('workMinutes'))], ['Client visits', sum('visits')], ['Visit hours', h(sum('visitMinutes'))], ['Leave days', n1(sum('leave'))], ['Extra hours', h(sum('extraMinutes'))], ['LOP hours', h(sum('lopMinutes'))], ...(noDays ? [] : [['Visits over time', rows.reduce((t, r) => t + r.visits.filter((v: any) => v.over > 0).length, 0)], ['LOP after visits', h(rows.reduce((t, r) => t + r.overMinutes, 0))]])] as [string, any][]).map(([l, v]) => <div key={l} className="card stat tint" style={tone(l)}><span className="muted small">{l}</span><div className="v" style={{ fontSize: 20 }}>{data ? v : '…'}</div></div>)}
     </div>
     {people.length === 1 && data && <div className="card" style={{ marginBottom: 14 }}><div className="card-head" style={{ marginBottom: 0 }}><div><h2><EmpLink id={people[0].id} name={people[0].name} /> <span className="small muted">{people[0].employeeCode}</span></h2><p className="small muted">Only this employee{on ? ` has days with “${FILTERS.find(f => f[0] === on)![1]}”` : ''} in {periodName(period)}. All numbers here are theirs.</p></div>{emp && <button className="btn sm" onClick={() => setEmp('')}>Show everyone</button>}</div></div>}
     <div className="card" style={{ marginBottom: 14 }}><div className="card-head"><div><h2>By employee ({people.length}) · {periodName(period)}</h2><p className="small muted">LOP hours = hours short of the full day on finished days. Extra hours count once approved. <b>Visit hours</b> = time really spent away at the client, inside the approved visit; 0h means they did not leave the office in the approved time. Today is counted live up to now. Click a name's row to see only that person.{on && <b> Showing only: {FILTERS.find(f => f[0] === on)![1]}.</b>}</p></div></div>

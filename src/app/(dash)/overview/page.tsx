@@ -6,7 +6,7 @@ import { useApi } from '@/lib/hooks';
 import { useLive } from '@/lib/live';
 import { fmtDT, fmtTime } from '@/lib/api';
 import { MonthOverview } from '@/components/month-overview';
-import { Avatar, Badge, Empty, EmpLink } from '@/components/ui';
+import { Avatar, Badge, Empty, EmpLink, tone } from '@/components/ui';
 
 const CARDS = [['total', 'Total Employees', Users], ['present', 'Present Today', UserCheck], ['absent', 'Absent Today', UserX], ['late', 'Late Arrivals', AlarmClock], ['working', 'Currently Working', Activity], ['onLeave', 'On Leave', Plane], ['wfh', 'Work From Home', Home]] as const;
 const C = { present: '#16845B', late: '#E6A23C', absent: '#DC5555' };
@@ -30,8 +30,8 @@ export default function Overview() {
 
   return (<>
     <div className="page-head"><div><h1>Overview</h1><div className="muted small">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div></div></div>
-    <div className="grid stats" style={{ marginBottom: 12 }}>
-      {CARDS.map(([k, l, I]) => <div key={k} className="card stat"><div className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">{l}</span><span className="i"><I size={15} /></span></div><div className="v">{loading && !data ? <div className="sk" style={{ width: 40, height: 22 }} /> : data?.cards[k]}</div></div>)}
+    <div className="grid stats" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', marginBottom: 12 }}>
+      {CARDS.map(([k, l, I]) => <div key={k} className="card stat tint" style={tone(l)}><div className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">{l}</span><span className="i"><I size={15} /></span></div><div className="v">{loading && !data ? <div className="sk" style={{ width: 40, height: 22 }} /> : data?.cards[k]}</div></div>)}
     </div>
     <div className="grid g3" style={{ marginBottom: 12 }}>
       <div className="card"><div className="card-head"><h2>Today</h2></div>

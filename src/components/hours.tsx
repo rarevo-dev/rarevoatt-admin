@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useApi } from '@/lib/hooks';
 import { minH } from '@/lib/api';
+import { tone } from '@/components/ui';
 
 const PERIODS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']] as const;
 const hm = (m: number) => (!m ? '0h' : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`);
@@ -25,7 +26,7 @@ export function HoursPanel({ employeeId }: { employeeId: string }) {
     {d && <>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(4,minmax(0,1fr))', marginBottom: 12 }}>
         {([['Total worked', d.totalWork, 'var(--primary-dark)'], ['Total office time', d.totalOffice], ['Average worked / day', d.avgWork], ['Average office / day', d.avgOffice], ['Days worked', d.days, undefined, true], ['Late days', d.lateDays, d.lateDays ? '#B45309' : undefined, true], ['Total late', d.lateMinutes], ['Late made up', d.lateMadeUp], ['Late remaining', d.lateRemaining, d.lateRemaining ? '#B45309' : undefined], ['Over full day', d.overtime], ['Breaks', d.breaks]] as [string, number, string?, boolean?][]).map(([l, v, c, count]) =>
-          <div key={l} className="card stat" style={{ padding: 10, gap: 2, minWidth: 0 }}><span className="small muted" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l}</span>
+          <div key={l} className="card stat tint" style={{ ...tone(l), padding: 10, gap: 2, minWidth: 0 }}><span className="small muted" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l}</span>
             <span className="v" style={{ fontSize: 18, color: c, whiteSpace: 'nowrap' }}>{count ? v : hm(v)}</span>
             <span className="small muted" style={{ whiteSpace: 'nowrap' }}>{count ? (l === 'Days worked' ? 'days' : 'days late') : v ? `${v} min` : ' '}</span></div>)}
       </div>

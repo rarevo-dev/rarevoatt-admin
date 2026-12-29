@@ -5,7 +5,7 @@ import { fmtTime } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { DaySummary, HoursBars } from '@/components/day-summary';
 import { Breakdown, hm, signed } from '@/components/month-report';
-import { Badge } from '@/components/ui';
+import { Badge, tone } from '@/components/ui';
 
 const RED = 'var(--danger)', GREEN = '#16845B', WAIT = '#B45309', LINE = '1px solid var(--border)';
 const day = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { ...o, timeZone: 'UTC' });
@@ -36,7 +36,7 @@ export function PeriodHours({ id, name, year, month }: { id: string; name: strin
         {p === 'month' && <button className="btn sm" onClick={() => setOpen(true)}><ListOrdered size={14} />See every day</button>}
       </div></div>
     {error ? <p className="small" style={{ color: RED }}>Could not load the hours: {error} <button className="btn sm" onClick={reload}>Try again</button></p> : <>
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(112px,1fr))', gap: 8 }}>{(t ? tiles : Array.from({ length: 8 }, () => [' ', '…'] as [string, string])).map(([l, v, c], i) => <div key={i} className="card stat" style={{ padding: 10 }}><span className="small muted">{l}</span><span className="v" style={{ fontSize: 17, color: c }}>{v}</span></div>)}</div>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(112px,1fr))', gap: 8 }}>{(t ? tiles : Array.from({ length: 8 }, () => [' ', '…'] as [string, string])).map(([l, v, c], i) => <div key={i} className="card stat tint" style={{ ...tone(l), padding: 10 }}><span className="small muted">{l}</span><span className="v" style={{ fontSize: 17, color: c }}>{v}</span></div>)}</div>
       {data?.joined && ok && <p className="small" style={{ color: '#2F7FC1', marginTop: 8 }}>Joined on {day(data.joined, { day: 'numeric', month: 'long' })}: counted from that day.</p>}
       {t?.incomplete > 0 && <p className="small" style={{ color: WAIT, marginTop: 8 }}>{t.incomplete} day{t.incomplete === 1 ? '' : 's'} without a sure check-out not counted yet.</p>}
       {ok && (p === 'year'

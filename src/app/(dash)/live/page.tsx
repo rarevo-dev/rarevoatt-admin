@@ -9,7 +9,9 @@ import { MonthGrid, YearGrid } from '@/components/attendance-grids';
 import { Review, Sessions } from '@/components/review';
 import { NowStatus } from '@/components/now-status';
 
-const COL: Record<string, string> = { ARRIVED: '#2F7FC1', VERIFYING: '#7A5AF8', LEFT: '#C0782B', PRESENT: '#16845B', WORKING: '#16845B', LATE: '#E6A23C', HALF_DAY: '#E6A23C', ABSENT: '#DC5555', LEAVE: '#3B5FA8', WFH: '#1F6E8C', HOLIDAY: '#6A4BAA', OUT: '#77817A', NOT_IN: '#E5EAE6' };
+const COL: Record<string, string> = { ARRIVED: '#2F7FC1', VERIFYING: '#7A5AF8', LEFT: '#C0782B', PRESENT: '#16845B', WORKING: '#16845B', LATE: '#E6A23C', HALF_DAY: '#E6A23C', ABSENT: '#DC5555', LEAVE: '#3B5FA8', WFH: '#1F6E8C', HOLIDAY: '#6A4BAA', OUT: '#6A4BAA', NOT_IN: '#E5EAE6' };
+/** Colours of the count boxes on top, matching the cards they filter. */
+const SUM_COL: Record<string, string> = { all: '#3B5FA8', arrived: '#2F7FC1', in: '#16845B', client: '#1AA3C9', away: '#E6A23C', late: '#DC5555', out: '#6A4BAA', none: '#8A958E' };
 const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 
 /** Today status of one employee: ARRIVED / VERIFYING / LEFT (before check-in), WORKING / OUT (checked out) / NOT_IN / record status */
@@ -100,7 +102,7 @@ function Today({ onReview }: { onReview: () => void }) {
     const g = groups.find(x => x[0] === f)?.[2]; return !g || g.includes(stateOf(e));
   });
   return (<>
-    <div className="track-sum">{groups.map(([k, l, s]) => <button key={k} className={f === k ? 'on' : ''} onClick={() => setF(k)}><div className="muted small">{l}</div><div className="n">{k === 'all' ? rows?.length ?? '–' : k === 'late' ? late : count(s!)}</div></button>)}</div>
+    <div className="track-sum">{groups.map(([k, l, s]) => <button key={k} className={`tint${f === k ? ' on' : ''}`} style={{ '--c': SUM_COL[k] } as any} onClick={() => setF(k)}><div className="muted small">{l}</div><div className="n">{k === 'all' ? rows?.length ?? '–' : k === 'late' ? late : count(s!)}</div></button>)}</div>
     {rows && <div className="row small" style={{ gap: 14, flexWrap: 'wrap', margin: '2px 0 10px' }}>
       <span>In the office <b>{rows.filter(e => e.presence?.zoneInside && !['OUT', 'NOT_IN'].includes(stateOf(e))).length}</b></span>
       <span>Open sessions <b>{rows.filter(e => e.sessions?.some((x: any) => x.status === 'OPEN')).length}</b></span>
@@ -128,9 +130,9 @@ function EmpCard({ e, onClick, onStop, onCheckout }: { e: any; onClick: () => vo
   const pct = Math.min(100, Math.round((worked / target) * 100));
   const vf = verifiedAt(r), left = leftAt(r);
   return (
-    <div className="emp-card" style={{ borderTopColor: color }} onClick={onClick}>
+    <div className="emp-card tint" style={{ '--c': color === COL.NOT_IN ? '#8A958E' : color } as any} onClick={onClick}>
       <div className="row"><Avatar name={e.name} src={e.photoUrl} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><EmpLink id={e.id} name={e.name} /></div><div className="small muted">{e.employeeCode}{e.department ? ` · ${e.department.name}` : ''}</div></div>
-        <span className="badge" style={{ background: color + '1A', color: st === 'NOT_IN' ? 'var(--muted)' : color }}>{['WORKING', 'BREAK', 'AWAY', 'VISIT', 'VISIT_WAITING', 'EXTRA', 'ARRIVED', 'VERIFYING'].includes(st) && <span className="pulse" style={{ background: color, marginRight: 2 }} />}{LABEL[st] || st}</span></div>
+        <span className="badge st">{['WORKING', 'BREAK', 'AWAY', 'VISIT', 'VISIT_WAITING', 'EXTRA', 'ARRIVED', 'VERIFYING'].includes(st) && <span className="pulse" style={{ background: color, marginRight: 2 }} />}{st === 'WFH' ? 'WFH' : LABEL[st] || st}</span></div>
       <PresenceLine e={e} />
       <PhoneLine e={e} />
       {e.now && (['VISIT', 'VISIT_WAITING', 'OUT', 'BREAK'].includes(e.now.state) || e.now.visitNow) && <NowStatus n={e.now} />}
@@ -147,7 +149,7 @@ function EmpCard({ e, onClick, onStop, onCheckout }: { e: any; onClick: () => vo
         {d?.visitMinutes > 0 && <span style={{ color: VISIT }} title="Approved client visit time (counted as work)">Client visit {d.visitMinutes}m</span>}
       </div>}
       <div><div className="bar"><i style={{ width: `${pct}%`, background: pct >= 100 ? 'var(--primary-dark)' : color === COL.NOT_IN ? 'var(--border)' : color }} /></div>
-        <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 4 }}><span>{pct}% of {fmtMin(target)}</span>{r?.lateMinutes > 0 ? <span style={{ color: '#9A6516' }}>Late {r.lateMinutes}m</span> : <span>{e.shift ? `${e.shift.startTime}–${e.shift.endTime}` : 'No shift'}</span>}</div></div>
+        <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 4 }}><span>{pct}% of {fmtMin(target)}</span>{r?.lateMinutes > 0 ? <span className="num" style={{ '--c': '#DC5555' } as any}>Late {r.lateMinutes}m</span> : <span>{e.shift ? `${e.shift.startTime}–${e.shift.endTime}` : 'No shift'}</span>}</div></div>
     </div>
   );
 }

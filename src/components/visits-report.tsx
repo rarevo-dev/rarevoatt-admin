@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { fmtDate, fmtMin, fmtTime } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
-import { Badge, Empty, EmpLink, SkeletonRows } from '@/components/ui';
+import { Badge, Empty, EmpLink, SkeletonRows, tone } from '@/components/ui';
 import { PeriodPicker, periodName, thisMonth } from '@/components/period';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -18,7 +18,7 @@ export function VisitsReport({ emps }: { emps: any[] }) {
   const people = emps.filter(e => !emp || e.id === emp).map(e => { const all = list.filter(v => v.employeeId === e.id), a = all.filter(v => v.status === 'APPROVED'); return { e, all, a, min: a.reduce((t, v) => t + mins(v), 0), extra: a.reduce((t, v) => t + (v.plannedTo ? Math.round((+new Date(v.toAt) - +new Date(v.plannedTo)) / 60000) : 0), 0), clients: new Set(a.map(v => v.client.trim().toLowerCase())).size }; }).sort((x, y) => y.a.length - x.a.length || x.e.name.localeCompare(y.e.name));
   return <>
     <div className="filters"><PeriodPicker value={period} onChange={setPeriod} /><select className="input" value={emp} onChange={e => setEmp(e.target.value)}><option value="">All employees</option>{emps.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
-    <div className="grid stats" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', marginBottom: 12 }}>{([['Approved visits', ok.length], ['Visit hours', h(ok.reduce((t, v) => t + mins(v), 0))], ['Employees on visits', new Set(ok.map(v => v.employeeId)).size], ['Waiting', list.filter(v => v.status === 'PENDING' || v.extraStatus === 'PENDING').length], ['Rejected', list.filter(v => v.status === 'REJECTED').length]] as [string, any][]).map(([l, v]) => <div key={l} className="card stat"><span className="muted small">{l}</span><div className="v" style={{ fontSize: 20 }}>{data ? v : '…'}</div></div>)}</div>
+    <div className="grid stats" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', marginBottom: 12 }}>{([['Approved visits', ok.length], ['Visit hours', h(ok.reduce((t, v) => t + mins(v), 0))], ['Employees on visits', new Set(ok.map(v => v.employeeId)).size], ['Waiting', list.filter(v => v.status === 'PENDING' || v.extraStatus === 'PENDING').length], ['Rejected', list.filter(v => v.status === 'REJECTED').length]] as [string, any][]).map(([l, v]) => <div key={l} className="card stat tint" style={tone(l)}><span className="muted small">{l}</span><div className="v" style={{ fontSize: 20 }}>{data ? v : '…'}</div></div>)}</div>
     <div className="card" style={{ marginBottom: 14 }}><div className="card-head"><h2>By employee · {periodName(period)}</h2></div>
       <div className="table-wrap"><table><thead><tr><th>Employee</th>{year && MON.map(m => <th key={m} style={{ textAlign: 'center' }}>{m}</th>)}<th>Visits</th><th>Hours</th><th>Extra hours added</th><th>Clients</th><th>Waiting</th><th>Rejected</th></tr></thead><tbody>
         {loading && !data ? <SkeletonRows cols={year ? 19 : 7} rows={4} /> : people.length ? people.map(p => <tr key={p.e.id}><td><EmpLink id={p.e.id} name={p.e.name} /> <span className="small muted">{p.e.employeeCode}</span></td>

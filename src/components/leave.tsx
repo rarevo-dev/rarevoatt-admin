@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
-import { Field, Modal, useToast } from '@/components/ui';
+import { Field, Modal, useToast, tone } from '@/components/ui';
 import { HoursPanel } from '@/components/hours';
 
 const day = (d: string) => new Date(d).toLocaleDateString('en-IN', { timeZone: 'UTC', day: '2-digit', month: 'short' });
@@ -127,7 +127,7 @@ export function LeaveOverview({ employee, expanded, onYear }: { employee: { id: 
       <p className="small muted" style={{ marginBottom: 8 }}>{p.yearly} days a year, {n2(p.monthlyAccrual)} added each month{p.monthlyLimit != null ? `, max ${p.monthlyLimit} a month` : ''}, carry forward {p.carryForward ? 'on' : 'off'}. {p.custom ? <b>Custom for this employee.</b> : 'Company policy.'}{data.entitled < p.yearly ? ` ${n2(data.entitled)} this year (joined mid-year).` : ''}</p>
       <div className="grid stat9" style={{ marginBottom: 10 }}>
         {([['Yearly total', n2(data.entitled)], ['Used', n2(data.used)], ['Left this year', n2(data.balance ?? data.remainingYear)], ['Left this month', n2(data.closing ?? data.remainingThisMonth)], ['Extra (paid)', data.extraPaid], ['Work from home', data.wfhDays], ['Loss of pay', data.totalLop], ['Holidays', data.holidays], ['Waiting requests', data.pendingRequests]] as [string, any][]).map(([l, v]) =>
-          <div key={l} className="card stat" style={{ padding: 10 }}><span className="small muted">{l}</span><span className="v" style={{ fontSize: 18, color: l === 'Loss of pay' && +v > 0 ? 'var(--danger)' : l.startsWith('Left') ? (+v < 0 ? 'var(--danger)' : 'var(--primary-dark)') : undefined }}>{v}</span></div>)}
+          <div key={l} className="card stat tint" style={{ ...tone(l), padding: 10 }}><span className="small muted">{l}</span><span className="v" style={{ fontSize: 18, color: l === 'Loss of pay' && +v > 0 ? 'var(--danger)' : l.startsWith('Left') ? (+v < 0 ? 'var(--danger)' : 'var(--primary-dark)') : undefined }}>{v}</span></div>)}
       </div>
       {data.absentDays > 0 && <p className="small muted" style={{ marginBottom: 8 }}>Absent days: {data.absentUsedLeave} used a leave, {data.absentLop} loss of pay.</p>}
       {Object.keys(data.byReason).length > 0 && <p className="small muted" style={{ marginBottom: 8 }}>Approved by reason: {Object.entries(data.byReason).map(([k, v]) => `${k} ${v}`).join(' · ')}</p>}
@@ -217,7 +217,7 @@ export function LeaveDashboard({ employee, onClose }: { employee: { id: string; 
     footer={<><button className="btn" onClick={onClose}>Close</button><a className="btn primary" href={`/employees/${employee.id}`}>Open full profile</a></>}>
     <p className="small muted" style={{ marginBottom: 10 }}>Leave {year}{d?.policy ? ` · ${d.policy.name || 'Company policy'}: ${d.policy.yearly} a year, ${n2(d.policy.monthlyAccrual)} a month` : ''}</p>
     {!d ? <div className="sk" /> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 8 }}>
-      {tiles.map(([l, v, c]) => <div key={l} className="card stat" style={{ padding: 10 }}><span className="small muted">{l}</span><span className="v" style={{ fontSize: 18, color: c }}>{v}</span></div>)}
+      {tiles.map(([l, v, c]) => <div key={l} className="card stat tint" style={{ ...tone(l), padding: 10 }}><span className="small muted">{l}</span><span className="v" style={{ fontSize: 18, color: c }}>{v}</span></div>)}
     </div>}
     <p className="small muted" style={{ marginTop: 10 }}>The full profile has month by month leave, the year calendar, hours worked and attendance.</p>
   </Modal>;
@@ -283,7 +283,7 @@ export function LeaveEditModal({ employee, onClose, onSaved, onPolicy }: { emplo
     {!s ? <div className="sk" /> : <>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(120px,1fr))', marginBottom: 12 }}>
         {([['Credited so far', s.entitled], ['Taken', s.used], ['Left this year', s.balance ?? s.remainingYear], ['Left this month', s.closing ?? s.remainingThisMonth]] as [string, number][]).map(([l, v]) =>
-          <div key={l} className="card stat" style={{ padding: 10 }}><span className="small muted">{l}</span><span className="v" style={{ fontSize: 18 }}><Bal v={v} /></span></div>)}
+          <div key={l} className="card stat tint" style={{ ...tone(l), padding: 10 }}><span className="small muted">{l}</span><span className="v" style={{ fontSize: 18 }}><Bal v={v} /></span></div>)}
       </div>
       <p className="small muted" style={{ marginBottom: 12 }}>Policy: <b>{s.policyName || 'Company policy'}</b> · {s.policy.yearly} days a year, {n2(s.policy.monthlyAccrual)} a month{s.policy.allowNegative ? ', negative balance allowed' : ', beyond the balance = loss of pay'}. {onPolicy && <button className="btn sm" onClick={onPolicy}>Change policy</button>}</p>
 

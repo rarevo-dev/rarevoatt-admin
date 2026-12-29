@@ -7,7 +7,7 @@ import { RulesModal } from '@/components/rules';
 import { AdminAccess } from '@/components/admin-access';
 import { fmtDate, fmtMin, fmtTime, minH } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
-import { Avatar, Badge, SkeletonRows } from '@/components/ui';
+import { Avatar, Badge, SkeletonRows, tone } from '@/components/ui';
 import { LeaveOverview, LeaveYearView } from '@/components/leave';
 import { HoursPanel } from '@/components/hours';
 
@@ -20,15 +20,15 @@ export default function EmployeeDashboard() {
   const { data: d, loading, reload } = useApi<any>(`/employees/${id}/summary?year=${year}${month ? `&month=${month}` : ''}`, [year, month]);
   const e = d?.employee, c = d?.counts || {}, mn = d?.minutes || {};
   const period = month ? `${MONTHS[month - 1]} ${year}` : `Year ${year}`;
-  const Card = ({ icon: I, label, v, sub, tone }: any) => <div className={`card stat${tone ? ' ' + tone : ''}`}><div className="i"><I size={16} /></div><div className="small muted">{label}</div><div className="v">{loading ? '…' : v}</div>{sub && <div className="small muted">{sub}</div>}</div>;
+  const Card = ({ icon: I, label, v, sub }: any) => <div className="card stat tint" style={tone(label)}><div className="i"><I size={16} /></div><div className="small muted">{label}</div><div className="v">{loading ? '…' : v}</div>{sub && <div className="small muted">{sub}</div>}</div>;
   const [tab, setTab] = useState<'overview' | 'attendance' | 'leave' | 'hours' | 'access'>('overview');
   const leftNow = d ? d.leave.types.reduce((a: number, t: any) => a + t.remaining, 0) : 0;
   const attendance = <>
     <Card icon={CalendarCheck} label="Present days" v={c.present ?? 0} sub={`${c.late ?? 0} of them late`} />
-    <Card icon={AlarmClock} label="Late arrivals" v={c.late ?? 0} sub={`Total ${fmtMin(mn.late)}`} tone="warn" />
+    <Card icon={AlarmClock} label="Late arrivals" v={c.late ?? 0} sub={`Total ${fmtMin(mn.late)}`} />
     <Card icon={AlarmClock} label="Late time remaining" v={fmtMin(mn.lateRemaining)} sub={`${fmtMin(mn.lateMadeUp)} made up by staying on`} tone={mn.lateRemaining ? 'warn' : undefined} />
-    <Card icon={CalendarX} label="Absent days" v={c.absent ?? 0} sub={d ? `${d.leave.absentUsedLeave} used a leave` : ''} tone="bad" />
-    <Card icon={CircleSlash} label="Half days" v={c.halfDay ?? 0} tone="warn" />
+    <Card icon={CalendarX} label="Absent days" v={c.absent ?? 0} sub={d ? `${d.leave.absentUsedLeave} used a leave` : ''} />
+    <Card icon={CircleSlash} label="Half days" v={c.halfDay ?? 0} />
     <Card icon={TimerOff} label="Short-hour days" v={c.shortHours ?? 0} sub="less than a full day" tone={c.shortHours ? 'warn' : undefined} />
     <Card icon={Home} label="Work from home" v={c.wfh ?? 0} sub={d?.wfh ? `${d.wfh.used}${d.wfh.limit != null ? ` of ${d.wfh.limit}` : ''} this month` : ''} />
     <Card icon={Clock} label="Hours worked" v={fmtMin(mn.work)} sub={mn.visit ? `incl. ${fmtMin(mn.visit)} client visits` : ''} />
@@ -36,7 +36,7 @@ export default function EmployeeDashboard() {
     <Card icon={Coffee} label="Break" v={fmtMin(mn.break)} sub={mn.extraBreak ? `${fmtMin(mn.extraBreak)} over` : 'within allowed'} tone={mn.extraBreak ? 'warn' : undefined} />
     <Card icon={LogOut} label="Went out of office" v={`${d?.exits ?? 0} times`} sub={mn.exits ? `${fmtMin(mn.exits)} outside` : ''} />
     <Card icon={Plane} label="Leave taken" v={d?.leave.used ?? 0} sub={`${c.holiday ?? 0} holidays`} />
-    <Card icon={BadgeIndianRupee} label="Loss of pay" v={`${d?.lop.total ?? 0} days`} sub={d ? `${d.lop.fromAbsent} absent · ${d.lop.fromLeave} over limit` : ''} tone="bad" />
+    <Card icon={BadgeIndianRupee} label="Loss of pay" v={`${d?.lop.total ?? 0} days`} sub={d ? `${d.lop.fromAbsent} absent · ${d.lop.fromLeave} over limit` : ''} />
   </>;
   const TABS = [['overview', 'Overview'], ['attendance', 'Attendance'], ['leave', 'Leave'], ['hours', 'Hours worked'], ['access', 'Admin access']] as const;
   return <div>
@@ -70,12 +70,12 @@ export default function EmployeeDashboard() {
       <h3 style={{ margin: '4px 0 8px' }}>{period}</h3>
       <div className="grid stats">
         <Card icon={CalendarCheck} label="Present days" v={c.present ?? 0} sub={`${c.late ?? 0} late`} />
-        <Card icon={CalendarX} label="Absent days" v={c.absent ?? 0} tone="bad" />
+        <Card icon={CalendarX} label="Absent days" v={c.absent ?? 0} />
         <Card icon={Clock} label="Hours worked" v={fmtMin(mn.work)} />
         <Card icon={Timer} label="Extra hours" v={fmtMin(mn.overtime)} sub="beyond the full day, approved" />
         <Card icon={Plane} label="Leave taken" v={d?.leave.used ?? 0} />
         <Card icon={Hourglass} label="Leave left" v={leftNow} sub={month ? 'usable this month' : `of ${d?.leave.yearly ?? 0} this year`} />
-        <Card icon={BadgeIndianRupee} label="Loss of pay" v={`${d?.lop.total ?? 0} days`} tone="bad" />
+        <Card icon={BadgeIndianRupee} label="Loss of pay" v={`${d?.lop.total ?? 0} days`} />
       </div>
       <div style={{ height: 14 }} />
       {e && <PeriodHours id={id} name={e.name} year={year} month={month} />}

@@ -3,6 +3,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Users, UserCheck, UserX, Plane, Search, ArrowLeft, CalendarDays, BarChart3, AlarmClock } from 'lucide-react';
 import { api } from '@/lib/api';
+import { tone } from '@/components/ui';
 import { useApi } from '@/lib/hooks';
 import { useLive } from '@/lib/live';
 import { AttendanceCalendar } from '@/components/calendar';
@@ -64,7 +65,7 @@ function Cal() {
       <div className="row" style={{ gap: 6 }}><input type="date" className="input" style={{ width: 160 }} value={date} onChange={e => e.target.value && pickDate(e.target.value)} /><button className="btn" disabled={date === todayIST()} onClick={() => pickDate(todayIST())}>Today</button></div>
     </div>
     <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', marginBottom: 6 }}>
-      {cards.map(([l, v, I, color]) => <div key={l} className="card stat"><div className="row" style={{ justifyContent: 'space-between' }}><span className="small muted">{l}</span><I size={16} color={color || 'var(--muted)'} /></div>
+      {cards.map(([l, v, I, color]) => <div key={l} className="card stat tint" style={tone(l)}><div className="row" style={{ justifyContent: 'space-between' }}><span className="small muted">{l}</span><I size={16} color={color || 'var(--muted)'} /></div>
         <span className="v" style={{ fontSize: 24, color }}>{sum.loading && !s ? '…' : sum.error ? '–' : v ?? 0}</span></div>)}
     </div>
     <div className="small muted" style={{ marginBottom: 14, minHeight: 18 }}>{sum.error ? <span style={{ color: 'var(--danger)' }}>Could not load the summary: {sum.error}</span> : sum.loading && s ? 'Updating…' : extras.length ? `Also: ${extras.map(([l, n]) => `${n} ${l}`).join(' · ')}. Half day, late and work from home are counted in Present.` : s && s.total === 0 ? 'No employees match these filters.' : ''}</div>
