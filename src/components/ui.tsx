@@ -19,7 +19,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
 /** Colour of a number box, from its label: the same meaning has the same colour on every page (use with the `tint` class). */
 export const tone = (label: any): any => {
   const l = String(label).toLowerCase();
-  const c = /reject|absent|lop|loss of pay|negative|short|over time/.test(l) ? '#DC5555' : /late|half|waiting|pending|zero|break|out of/.test(l) ? '#E6A23C' : /visit|client/.test(l) ? '#1AA3C9' : /holiday|extra|after shift|before shift|overtime|checked out/.test(l) ? '#7A5AF8'
+  const c = /reject|absent|lop|loss of|negative|short|over time/.test(l) ? '#DC5555' : /late|half|waiting|pending|zero|break|out of/.test(l) ? '#E6A23C' : /visit|client/.test(l) ? '#1AA3C9' : /holiday|extra|after shift|before shift|overtime|checked out/.test(l) ? '#7A5AF8'
     : /left|remaining|present|approved|worked|in shift|working|final|closing|positive|on time/.test(l) ? '#16845B' : /wfh|from home/.test(l) ? '#1F6E8C' : /cancel|not checked/.test(l) ? '#8A958E' : '#3B5FA8';
   return { '--c': c };
 };

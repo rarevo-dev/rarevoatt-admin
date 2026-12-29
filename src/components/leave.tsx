@@ -11,6 +11,8 @@ export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', '
 /** Leave days always with 2 decimals (e.g. 13.17, -1.00). */
 export const n2 = (n: number) => (Math.round((+n || 0) * 100) / 100).toFixed(2);
 /** A balance with 2 decimals; below zero in red. */
+/** "Left this month" exactly as the employee's app shows it: loss of pay days as minus, else what is left. */
+export const leftMonth = (s: any): number => (s.monthLop > 0 ? -s.monthLop : s.closing ?? s.remainingThisMonth);
 export const Bal = ({ v }: { v: number }) => <span style={+v < 0 ? { color: 'var(--danger)', fontWeight: 600 } : undefined}>{n2(v)}</span>;
 
 /** Every day of a request (chosen dates, or the from–to range of older requests). */
@@ -126,7 +128,7 @@ export function LeaveOverview({ employee, expanded, onYear }: { employee: { id: 
     {loading && !data ? <div className="sk" /> : data && <>
       <p className="small muted" style={{ marginBottom: 8 }}>{p.yearly} days a year, {n2(p.monthlyAccrual)} added each month{p.monthlyLimit != null ? `, max ${p.monthlyLimit} a month` : ''}, carry forward {p.carryForward ? 'on' : 'off'}. {p.custom ? <b>Custom for this employee.</b> : 'Company policy.'}{data.entitled < p.yearly ? ` ${n2(data.entitled)} this year (joined mid-year).` : ''}</p>
       <div className="grid stat9" style={{ marginBottom: 10 }}>
-        {([['Yearly total', n2(data.entitled)], ['Used', n2(data.used)], ['Left this year', n2(data.balance ?? data.remainingYear)], ['Left this month', n2(data.closing ?? data.remainingThisMonth)], ['Extra (paid)', data.extraPaid], ['Work from home', data.wfhDays], ['Loss of pay', data.totalLop], ['Holidays', data.holidays], ['Waiting requests', data.pendingRequests]] as [string, any][]).map(([l, v]) =>
+        {([['Yearly total', n2(data.entitled)], ['Used', n2(data.used)], ['Left this year', n2(data.balance ?? data.remainingYear)], ['Left this month', n2(leftMonth(data))], ['Extra (paid)', data.extraPaid], ['Work from home', data.wfhDays], ['Loss of pay', data.totalLop], ['Holidays', data.holidays], ['Waiting requests', data.pendingRequests]] as [string, any][]).map(([l, v]) =>
           <div key={l} className="card stat tint" style={{ ...tone(l), padding: 10 }}><span className="small muted">{l}</span><span className="v" style={{ fontSize: 18, color: l === 'Loss of pay' && +v > 0 ? 'var(--danger)' : l.startsWith('Left') ? (+v < 0 ? 'var(--danger)' : 'var(--primary-dark)') : undefined }}>{v}</span></div>)}
       </div>
       {data.absentDays > 0 && <p className="small muted" style={{ marginBottom: 8 }}>Absent days: {data.absentUsedLeave} used a leave, {data.absentLop} loss of pay.</p>}
@@ -212,7 +214,7 @@ const DOT: Record<string, [string, string]> = { LEAVE: ['Paid leave', '#3B5FA8']
 export function LeaveDashboard({ employee, onClose }: { employee: { id: string; name: string; employeeCode?: string }; onClose: () => void }) {
   const year = new Date().getFullYear();
   const { data: d } = useApi<any>(`/leave/summary/${employee.id}?year=${year}`);
-  const tiles: [string, any, string?][] = d ? [['Yearly total', n2(d.entitled)], ['Used', n2(d.used)], ['Left this year', n2(d.balance ?? d.remainingYear), 'var(--primary-dark)'], ['Left this month', n2(d.closing ?? d.remainingThisMonth), 'var(--primary-dark)'], ['Loss of pay', d.totalLop, d.totalLop > 0 ? 'var(--danger)' : undefined]] : [];
+  const tiles: [string, any, string?][] = d ? [['Yearly total', n2(d.entitled)], ['Used', n2(d.used)], ['Left this year', n2(d.balance ?? d.remainingYear), 'var(--primary-dark)'], ['Left this month', n2(leftMonth(d)), leftMonth(d) < 0 ? 'var(--danger)' : 'var(--primary-dark)'], ['Loss of pay', d.totalLop, d.totalLop > 0 ? 'var(--danger)' : undefined]] : [];
   return <Modal title={`${employee.name}${employee.employeeCode ? ` · ${employee.employeeCode}` : ''}`} onClose={onClose}
     footer={<><button className="btn" onClick={onClose}>Close</button><a className="btn primary" href={`/employees/${employee.id}`}>Open full profile</a></>}>
     <p className="small muted" style={{ marginBottom: 10 }}>Leave {year}{d?.policy ? ` · ${d.policy.name || 'Company policy'}: ${d.policy.yearly} a year, ${n2(d.policy.monthlyAccrual)} a month` : ''}</p>
@@ -282,7 +284,7 @@ export function LeaveEditModal({ employee, onClose, onSaved, onPolicy }: { emplo
   return <Modal wide title={`Edit leave: ${employee.name}`} onClose={onClose} footer={<button className="btn primary" onClick={onClose}>Done</button>}>
     {!s ? <div className="sk" /> : <>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(120px,1fr))', marginBottom: 12 }}>
-        {([['Credited so far', s.entitled], ['Taken', s.used], ['Left this year', s.balance ?? s.remainingYear], ['Left this month', s.closing ?? s.remainingThisMonth]] as [string, number][]).map(([l, v]) =>
+        {([['Credited so far', s.entitled], ['Taken', s.used], ['Left this year', s.balance ?? s.remainingYear], ['Left this month', leftMonth(s)]] as [string, number][]).map(([l, v]) =>
           <div key={l} className="card stat tint" style={{ ...tone(l), padding: 10 }}><span className="small muted">{l}</span><span className="v" style={{ fontSize: 18 }}><Bal v={v} /></span></div>)}
       </div>
       <p className="small muted" style={{ marginBottom: 12 }}>Policy: <b>{s.policyName || 'Company policy'}</b> · {s.policy.yearly} days a year, {n2(s.policy.monthlyAccrual)} a month{s.policy.allowNegative ? ', negative balance allowed' : ', beyond the balance = loss of pay'}. {onPolicy && <button className="btn sm" onClick={onPolicy}>Change policy</button>}</p>
